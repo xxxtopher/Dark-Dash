@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": 1795153989899,
+ "updated": 1797013285996,
  "groups": [
   {
    "group": "PHOTONICS",
@@ -70,7 +70,8 @@
     "IBM",
     "QUIK",
     "AMD",
-    "GFS"
+    "GFS",
+    "CSCO"
    ]
   },
   {
