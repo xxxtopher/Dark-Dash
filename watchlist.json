@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": 1797021525086,
+ "updated": 1797023506101,
  "groups": [
   {
    "group": "PHOTONICS",
@@ -253,6 +253,11 @@
     "PG",
     "SAM"
    ]
+  },
+  {
+   "group": "CONSUMER CYCLICAL",
+   "color": "#fc1d60",
+   "tickers": []
   }
  ]
 }
