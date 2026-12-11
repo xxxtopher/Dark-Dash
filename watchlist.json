@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": 1797013285996,
+ "updated": 1797018080860,
  "groups": [
   {
    "group": "PHOTONICS",
@@ -241,6 +241,11 @@
     "CNQ",
     "TRP"
    ]
+  },
+  {
+   "group": "CONSUMER STAPLES",
+   "color": "#245bdb",
+   "tickers": []
   }
  ]
 }
