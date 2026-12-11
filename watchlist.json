@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": 1797018080860,
+ "updated": 1797021525086,
  "groups": [
   {
    "group": "PHOTONICS",
@@ -245,7 +245,14 @@
   {
    "group": "CONSUMER STAPLES",
    "color": "#245bdb",
-   "tickers": []
+   "tickers": [
+    "COST",
+    "COKE",
+    "DLTR",
+    "PFGC",
+    "PG",
+    "SAM"
+   ]
   }
  ]
 }
