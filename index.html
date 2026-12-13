@@ -116,6 +116,16 @@
   .btn-analysis.active { border-color:#34d399; color:#34d399; background:rgba(52,211,153,0.07); }
   .btn-analysis.computing { opacity:0.6; pointer-events:none; }
 
+  /* Breadth: day-over-day change */
+  .breadth-delta { font-size:10.5px; font-weight:600; margin:2px 0 5px; letter-spacing:0.2px; }   /* the grey suffix wraps to its own line in narrow cards */
+  .breadth-delta.imp { color:var(--green); } .breadth-delta.det { color:var(--red); } .breadth-delta.flat { color:var(--text3); } .breadth-delta.none { color:var(--text3); font-weight:400; }
+  .breadth-vs { font-size:8.5px; font-weight:400; color:var(--text3); letter-spacing:0; white-space:nowrap; }
+  .breadth-summary { font-size:10px; color:var(--text2); margin:0 0 8px; }
+  .breadth-summary:empty { display:none; }
+  .breadth-summary b { font-weight:600; } .breadth-summary b.imp { color:var(--green); } .breadth-summary b.det { color:var(--red); }
+  .breadth-sumword { font-weight:700; letter-spacing:0.5px; text-transform:uppercase; font-size:9.5px; margin-right:4px; }
+  .breadth-sumword.imp { color:var(--green); } .breadth-sumword.det { color:var(--red); } .breadth-sumword.flat { color:var(--gold); }
+
   /* Theme scorecard */
   .theme-area { flex:1; min-width:0; display:flex; align-items:flex-start; }
   .sc-card { width:360px; flex-shrink:0; position:sticky; top:48px; max-height:calc(100vh - 48px); overflow-y:auto; background:var(--bg2); border-left:1px solid var(--border); }
@@ -835,6 +845,7 @@
     </div>
   </div>
 
+  <div class="breadth-summary" id="breadthSummary"></div>
   <div class="breadth-grid" id="breadthGrid">
     <div class="breadth-card"><div class="breadth-card-title">Advance / Decline</div><div class="breadth-value loading">···</div></div>
     <div class="breadth-card"><div class="breadth-card-title">% Above 20-Day MA</div><div class="breadth-value loading">···</div></div>
@@ -1707,9 +1718,53 @@ let breadthComputing = false;
 
 function gaugeColor(p) { return p>=60?'high':p>=40?'mid':'low'; }
 
+// ─── Day-over-day change on each breadth cell ─────────────────────────────────
+const bdSigned = (v, dp) => (v > 0 ? '+' : v < 0 ? '-' : '') + Math.abs(v).toFixed(dp);
+// kind 'pct'  : the reading is already a % → the change is in percentage points
+// kind 'count': a count → the change and the relative %
+// good = +1 when a rise is an improvement, -1 when a rise is a deterioration (52-week lows).
+// Returns { html, v }: v = +1 improving, -1 deteriorating, 0 unchanged, null = cannot compare yet.
+function breadthDelta(kind, now, before, good, what) {
+  if (now == null || before == null) return { v: null, html: '<div class="breadth-delta none" title="The comparison with the previous close appears once every stock has loaded">—</div>' };
+  const d = now - before;
+  const flat = kind === 'pct' ? Math.abs(d) < 0.05 : d === 0;
+  const v = flat ? 0 : (d * good > 0 ? 1 : -1);
+  const cls = v === 0 ? 'flat' : v > 0 ? 'imp' : 'det';
+  const verdict = v === 0 ? 'Unchanged' : v > 0 ? 'Improving' : 'Deteriorating';
+  const arrow = flat ? '■' : d > 0 ? '▲' : '▼';
+  let txt, tip;
+  if (kind === 'pct') {
+    txt = `${arrow} ${bdSigned(flat ? 0 : d, 1)} pts`;
+    tip = `${what}: ${now.toFixed(1)}% now vs ${before.toFixed(1)}% at the previous close (${bdSigned(d, 1)} percentage points)`;
+  } else {
+    const rel = before > 0 && !flat ? ` (${bdSigned(d / before * 100, 0)}%)` : '';
+    txt = `${arrow} ${bdSigned(d, 0)}${rel}`;
+    tip = `${what}: ${now} now vs ${before} at the previous close`;
+  }
+  const why = good < 0 && v !== 0 ? (v < 0 ? ' (more stocks at lows)' : ' (fewer stocks at lows)') : '';
+  return { v, html: `<div class="breadth-delta ${cls}" title="${tip} → ${verdict}${why}">${txt}<span class="breadth-vs"> vs prev close</span></div>` };
+}
+function renderBreadthSummary(ds) {
+  const el = document.getElementById('breadthSummary');
+  if (!el) return;
+  if (ds.some(d => d.v === null)) { el.innerHTML = ''; return; }          // wait until every cell can be compared
+  const imp = ds.filter(d => d.v > 0).length, det = ds.filter(d => d.v < 0).length, flat = ds.length - imp - det;
+  const k = imp >= det + 2 ? 'imp' : det >= imp + 2 ? 'det' : 'flat';
+  el.innerHTML = `<span class="breadth-sumword ${k}">${k === 'imp' ? 'Breadth improving' : k === 'det' ? 'Breadth deteriorating' : 'Breadth mixed'}</span> vs the previous close: <b class="imp">${imp} improving</b> · <b class="det">${det} deteriorating</b>${flat ? ` · ${flat} unchanged` : ''}`;
+}
+
 function renderBreadth() {
   const {up,down,above20,above50,above200,highs,lows} = breadthState;
   const tot=(up??0)+(down??0), upP=tot>0?up/tot*100:50;
+  // previous session's readings (same stocks, same rules), set once every stock has loaded
+  const P = breadthState.prev ?? null, ptot = P ? P.up + P.down : 0, prevUpP = ptot > 0 ? P.up / ptot * 100 : null;
+  const dAD = breadthDelta('pct', tot>0 ? upP : null, prevUpP, +1, '% of stocks advancing');
+  const d20 = breadthDelta('pct', above20, P ? P.above20 : null, +1, '% above the 20-day MA');
+  const d50 = breadthDelta('pct', above50, P ? P.above50 : null, +1, '% above the 50-day MA');
+  const d200 = breadthDelta('pct', above200, P ? P.above200 : null, +1, '% above the 200-day MA');
+  const dH = breadthDelta('count', highs, P ? P.highs : null, +1, '52-week highs');
+  const dL = breadthDelta('count', lows, P ? P.lows : null, -1, '52-week lows');      // a rise in lows is a deterioration
+  renderBreadthSummary([dAD, d20, d50, d200, dH, dL]);
   const cls20  = above20 !=null?(above20 >=60?'pos':above20 >=40?'neutral':'neg'):'loading';
   const cls50  = above50 !=null?(above50 >=60?'pos':above50 >=40?'neutral':'neg'):'loading';
   const cls200 = above200!=null?(above200>=60?'pos':above200>=40?'neutral':'neg'):'loading';
@@ -1721,13 +1776,14 @@ function renderBreadth() {
         '<div class="breadth-value pos">' + (up??'···') + '<span style="font-size:10px;font-weight:400;color:var(--text3)"> \u2191</span></div>' +
         '<div class="breadth-value neg">' + (down??'···') + '<span style="font-size:10px;font-weight:400;color:var(--text3)"> \u2193</span></div>' +
       '</div>' +
+      dAD.html +
       '<div class="ad-bar"><div class="ad-bar-up" style="width:' + upP + '%"></div><div class="ad-bar-dn" style="width:' + (100-upP) + '%"></div></div>' +
       '<div class="breadth-sub">' + (tot>0?Math.round(upP)+'% advancing':'computing\u22ef') + '</div></div>' +
-    '<div class="breadth-card"><div class="breadth-card-title">% Above 20-Day MA</div><div class="breadth-value ' + cls20 + '">' + (above20!=null?above20.toFixed(1)+'%':'···') + '</div><div class="gauge-track"><div class="gauge-fill ' + (above20!=null?gaugeColor(above20):'') + '" style="width:' + (above20??0) + '%"></div></div><div class="gauge-zones"><span>0</span><span style="color:var(--gold)">50</span><span>100</span></div><div class="breadth-sub">' + (above20!=null?(above20>=70?'Short-term strong':above20>=50?'Bullish momentum':above20>=30?'Bearish momentum':'Short-term weak'):'computing\u22ef') + '</div></div>' +
-    '<div class="breadth-card"><div class="breadth-card-title">% Above 50-Day MA</div><div class="breadth-value ' + cls50 + '">' + (above50!=null?above50.toFixed(1)+'%':'···') + '</div><div class="gauge-track"><div class="gauge-fill ' + (above50!=null?gaugeColor(above50):'') + '" style="width:' + (above50??0) + '%"></div></div><div class="gauge-zones"><span>0</span><span style="color:var(--gold)">50</span><span>100</span></div><div class="breadth-sub">' + (above50!=null?(above50>=70?'Overbought':above50>=50?'Bullish':above50>=30?'Bearish':'Oversold'):'computing\u22ef') + '</div></div>' +
-    '<div class="breadth-card"><div class="breadth-card-title">% Above 200-Day MA</div><div class="breadth-value ' + cls200 + '">' + (above200!=null?above200.toFixed(1)+'%':'···') + '</div><div class="gauge-track"><div class="gauge-fill ' + (above200!=null?gaugeColor(above200):'') + '" style="width:' + (above200??0) + '%"></div></div><div class="gauge-zones"><span>0</span><span style="color:var(--gold)">50</span><span>100</span></div><div class="breadth-sub">' + (above200!=null?(above200>=70?'Long-term strong':above200>=50?'Majority in uptrend':above200>=30?'Majority in downtrend':'Long-term weak'):'computing\u22ef') + '</div></div>' +
-    '<div class="breadth-card"><div class="breadth-card-title">52-Week Highs</div><div class="breadth-value ' + clsH + '">' + (highs??'···') + '</div><div class="breadth-sub">' + (highs!=null?'near 52-week high':'computing\u22ef') + '</div></div>' +
-    '<div class="breadth-card"><div class="breadth-card-title">52-Week Lows</div><div class="breadth-value ' + clsL + '">' + (lows??'···') + '</div><div class="breadth-sub">' + (lows!=null?'near 52-week low':'computing\u22ef') + '</div></div>';
+    '<div class="breadth-card"><div class="breadth-card-title">% Above 20-Day MA</div><div class="breadth-value ' + cls20 + '">' + (above20!=null?above20.toFixed(1)+'%':'···') + '</div>' + d20.html + '<div class="gauge-track"><div class="gauge-fill ' + (above20!=null?gaugeColor(above20):'') + '" style="width:' + (above20??0) + '%"></div></div><div class="gauge-zones"><span>0</span><span style="color:var(--gold)">50</span><span>100</span></div><div class="breadth-sub">' + (above20!=null?(above20>=70?'Short-term strong':above20>=50?'Bullish momentum':above20>=30?'Bearish momentum':'Short-term weak'):'computing\u22ef') + '</div></div>' +
+    '<div class="breadth-card"><div class="breadth-card-title">% Above 50-Day MA</div><div class="breadth-value ' + cls50 + '">' + (above50!=null?above50.toFixed(1)+'%':'···') + '</div>' + d50.html + '<div class="gauge-track"><div class="gauge-fill ' + (above50!=null?gaugeColor(above50):'') + '" style="width:' + (above50??0) + '%"></div></div><div class="gauge-zones"><span>0</span><span style="color:var(--gold)">50</span><span>100</span></div><div class="breadth-sub">' + (above50!=null?(above50>=70?'Overbought':above50>=50?'Bullish':above50>=30?'Bearish':'Oversold'):'computing\u22ef') + '</div></div>' +
+    '<div class="breadth-card"><div class="breadth-card-title">% Above 200-Day MA</div><div class="breadth-value ' + cls200 + '">' + (above200!=null?above200.toFixed(1)+'%':'···') + '</div>' + d200.html + '<div class="gauge-track"><div class="gauge-fill ' + (above200!=null?gaugeColor(above200):'') + '" style="width:' + (above200??0) + '%"></div></div><div class="gauge-zones"><span>0</span><span style="color:var(--gold)">50</span><span>100</span></div><div class="breadth-sub">' + (above200!=null?(above200>=70?'Long-term strong':above200>=50?'Majority in uptrend':above200>=30?'Majority in downtrend':'Long-term weak'):'computing\u22ef') + '</div></div>' +
+    '<div class="breadth-card"><div class="breadth-card-title">52-Week Highs</div><div class="breadth-value ' + clsH + '">' + (highs??'···') + '</div>' + dH.html + '<div class="breadth-sub">' + (highs!=null?'near 52-week high':'computing\u22ef') + '</div></div>' +
+    '<div class="breadth-card"><div class="breadth-card-title">52-Week Lows</div><div class="breadth-value ' + clsL + '">' + (lows??'···') + '</div>' + dL.html + '<div class="breadth-sub">' + (lows!=null?'near 52-week low':'computing\u22ef') + '</div></div>';
 }
 
 function computeMA(closes, period) {
@@ -1735,10 +1791,13 @@ function computeMA(closes, period) {
   return closes.slice(-period).reduce((a,b)=>a+b,0)/period;
 }
 
-function recomputeBreadth() {
+// One pass over the stocks for one session. offset 0 = the latest session, 1 = the previous one (the newest close is dropped).
+// Both use the same stocks and the same rules, so the day-over-day comparison is like for like.
+function calcBreadth(offset = 0) {
   let a20=0,a50=0,a200=0,hi=0,lo=0,tot=0,up=0,down=0;
   for (const sym of ALL_HOLDING_SYMS) {
-    const cl = holdingHistory[sym]?.closes ?? [];
+    const all = holdingHistory[sym]?.closes ?? [];
+    const cl = offset ? all.slice(0, Math.max(0, all.length - offset)) : all;
     if (cl.length < 20) continue;
     tot++;
     const p   = cl[cl.length-1];
@@ -1752,17 +1811,26 @@ function recomputeBreadth() {
     if (p>=h52*0.99) hi++;
     if (p<=l52*1.01) lo++;
   }
-  if (tot > 0) {
-    breadthState.up    = up;
-    breadthState.down  = down;
-    breadthState.above20  = parseFloat((a20/tot*100).toFixed(1));
-    breadthState.above50  = parseFloat((a50/tot*100).toFixed(1));
-    breadthState.above200 = parseFloat((a200/tot*100).toFixed(1));
-    breadthState.highs = hi;
-    breadthState.lows  = lo;
+  if (!tot) return null;
+  return { tot, up, down, highs: hi, lows: lo,
+    above20:  parseFloat((a20/tot*100).toFixed(1)),
+    above50:  parseFloat((a50/tot*100).toFixed(1)),
+    above200: parseFloat((a200/tot*100).toFixed(1)) };
+}
+
+function recomputeBreadth() {
+  const cur = calcBreadth(0);
+  if (cur) {
+    breadthState.up    = cur.up;
+    breadthState.down  = cur.down;
+    breadthState.above20  = cur.above20;
+    breadthState.above50  = cur.above50;
+    breadthState.above200 = cur.above200;
+    breadthState.highs = cur.highs;
+    breadthState.lows  = cur.lows;
     renderBreadth();
     const ts = document.getElementById('breadthTimestamp');
-    if (ts) ts.textContent = tot + '/' + ALL_HOLDING_SYMS.length + ' computed';
+    if (ts) ts.textContent = cur.tot + '/' + ALL_HOLDING_SYMS.length + ' computed';
   }
 }
 
@@ -1772,7 +1840,7 @@ async function loadBreadth(force=false) {
   if (breadthComputing) return;
   breadthComputing = true;
   document.getElementById('breadthBtn').classList.add('computing');
-  Object.assign(breadthState, {up:null,down:null,above20:null,above50:null,above200:null,highs:null,lows:null,lastComputed:null});
+  Object.assign(breadthState, {up:null,down:null,above20:null,above50:null,above200:null,highs:null,lows:null,lastComputed:null,prev:null});
   for (const k of Object.keys(holdingHistory)) delete holdingHistory[k];
   renderBreadth();
 
@@ -1797,6 +1865,8 @@ async function loadBreadth(force=false) {
   }
 
   breadthState.lastComputed = Date.now();
+  breadthState.prev = calcBreadth(1);   // the previous session, computed once every stock is in (not on each of the 244 updates)
+  renderBreadth();
   breadthComputing = false;
   document.getElementById('breadthBtn').classList.remove('computing');
   document.getElementById('breadthTimestamp').textContent =
