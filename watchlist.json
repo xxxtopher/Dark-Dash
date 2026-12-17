@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": 1797149823679,
+ "updated": 1797533944318,
  "groups": [
   {
    "group": "PHOTONICS",
@@ -128,7 +128,8 @@
     "IRDM",
     "ELMT",
     "BKSY",
-    "SPCX"
+    "SPCX",
+    "HWM"
    ]
   },
   {
@@ -159,10 +160,6 @@
     "HUBS",
     "NTNX",
     "DDOG",
-    "CRWD",
-    "PANW",
-    "QLYS",
-    "RBRK",
     "ESTC",
     "NTAP",
     "PD",
@@ -225,7 +222,10 @@
     "RVTY",
     "ABSI",
     "CDNA",
-    "ERAS"
+    "ERAS",
+    "RXRX",
+    "BFLY",
+    "VRTX"
    ]
   },
   {
@@ -272,6 +272,29 @@
     "SN",
     "YUM",
     "ABNB"
+   ]
+  },
+  {
+   "group": "CYBERSECURITY",
+   "color": "#08a7f7",
+   "tickers": [
+    "CRWD",
+    "PANW",
+    "RBRK",
+    "QLYS",
+    "OKTA"
+   ]
+  },
+  {
+   "group": "INTERNET",
+   "color": "#f6f93e",
+   "tickers": [
+    "MSFT",
+    "AMZN",
+    "META",
+    "ORCL",
+    "GOOGL",
+    "PLTR"
    ]
   }
  ]
