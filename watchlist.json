@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": 1797533944318,
+ "updated": 1797613866947,
  "groups": [
   {
    "group": "PHOTONICS",
@@ -282,7 +282,8 @@
     "PANW",
     "RBRK",
     "QLYS",
-    "OKTA"
+    "OKTA",
+    "FTNT"
    ]
   },
   {
