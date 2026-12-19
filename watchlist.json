@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": 1797713761946,
+ "updated": 1797713813850,
  "groups": [
   {
    "group": "PHOTONICS",
@@ -307,7 +307,14 @@
   {
    "group": "QUANTUM COMPUTING",
    "color": "#fc9f1d",
-   "tickers": []
+   "tickers": [
+    "QBTS",
+    "IONQ",
+    "RGTI",
+    "QUBT",
+    "LAES",
+    "ARQQ"
+   ]
   }
  ]
 }
