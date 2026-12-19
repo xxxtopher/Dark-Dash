@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": 1797712208833,
+ "updated": 1797712400631,
  "groups": [
   {
    "group": "PHOTONICS",
@@ -287,7 +287,8 @@
     "QLYS",
     "OKTA",
     "FTNT",
-    "TENB"
+    "TENB",
+    "OSPN"
    ]
   },
   {
