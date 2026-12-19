@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": 1797713651119,
+ "updated": 1797713761946,
  "groups": [
   {
    "group": "PHOTONICS",
@@ -303,6 +303,11 @@
     "GOOGL",
     "PLTR"
    ]
+  },
+  {
+   "group": "QUANTUM COMPUTING",
+   "color": "#fc9f1d",
+   "tickers": []
   }
  ]
 }
