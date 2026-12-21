@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": 1797745874253,
+ "updated": 1797828678237,
  "groups": [
   {
    "group": "PHOTONICS",
@@ -290,7 +290,8 @@
     "FTNT",
     "TENB",
     "OSPN",
-    "CSCO"
+    "CSCO",
+    "CHKP"
    ]
   },
   {
