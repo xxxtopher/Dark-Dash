@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": 1797828678237,
+ "updated": 1797872701117,
  "groups": [
   {
    "group": "PHOTONICS",
@@ -110,7 +110,8 @@
     "NB",
     "BWXT",
     "CRML",
-    "MIR"
+    "MIR",
+    "XE"
    ]
   },
   {
