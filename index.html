@@ -429,8 +429,7 @@
   .ranking-divider { border:none; border-top:1px dashed var(--border); margin:3px 0; }
 
   /* Breadth panel */
-  .breadth-panel { background:var(--bg2); border-bottom:1px solid var(--border); padding:12px 28px; display:none; }
-  .breadth-panel.visible { display:block; }
+  .breadth-panel { background:var(--bg2); border-bottom:1px solid var(--border); padding:12px 28px; }
   .div-alert { display:none; margin-bottom:10px; border-radius:5px; padding:8px 14px; border:1px solid; font-size:10.5px; line-height:1.5; }
   .div-alert.visible { display:flex; align-items:flex-start; gap:10px; }
   .div-alert.bearish { background:rgba(239,68,68,0.08); border-color:rgba(239,68,68,0.4); color:#fca5a5; }
@@ -594,7 +593,6 @@
     <button class="btn btn-options" id="optionsBtn"><span class="btn-icon">🎯</span> Options Flow</button>
     <button class="btn btn-analysis" id="analysisBtn"><span class="btn-icon">🧠</span> Market Analysis</button>
     <button class="btn btn-trends" id="trendsBtn"><span class="btn-icon">📊</span> Sector Trends</button>
-    <button class="btn btn-breadth" id="breadthBtn"><span class="btn-icon">⬡</span> Market Breadth</button>
     <button class="btn" id="resetKeyBtn" title="Reset Gemini API key" onclick="localStorage.removeItem('gemini_api_key');alert('Gemini API key cleared. Re-enter on next AI feature use.')">🔑</button>
     <button class="btn" id="refreshBtn"><span class="btn-icon btn-spin">↻</span> Refresh</button>
   </div>
@@ -1713,7 +1711,6 @@ document.getElementById('trendsBtn').addEventListener('click', () => {
 const breadthState = {up:null,down:null,above20:null,above50:null,above200:null,highs:null,lows:null,lastComputed:null};
 const holdingHistory = {};
 const ALL_HOLDING_SYMS = [...new Set(THEMES.flatMap(t=>t.holdings))];
-let breadthVisible = false;
 let breadthComputing = false;
 
 function gaugeColor(p) { return p>=60?'high':p>=40?'mid':'low'; }
@@ -1839,7 +1836,6 @@ async function loadBreadth(force=false) {
   if (!force && breadthState.lastComputed && Date.now()-breadthState.lastComputed < CACHE_MS) { renderBreadth(); return; }
   if (breadthComputing) return;
   breadthComputing = true;
-  document.getElementById('breadthBtn').classList.add('computing');
   Object.assign(breadthState, {up:null,down:null,above20:null,above50:null,above200:null,highs:null,lows:null,lastComputed:null,prev:null});
   for (const k of Object.keys(holdingHistory)) delete holdingHistory[k];
   renderBreadth();
@@ -1868,7 +1864,6 @@ async function loadBreadth(force=false) {
   breadthState.prev = calcBreadth(1);   // the previous session, computed once every stock is in (not on each of the 244 updates)
   renderBreadth();
   breadthComputing = false;
-  document.getElementById('breadthBtn').classList.remove('computing');
   document.getElementById('breadthTimestamp').textContent =
     'COMPUTED ' + new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}) + ' \u00b7 REFRESHES HOURLY · click MA cards for history';
 
@@ -1876,7 +1871,7 @@ async function loadBreadth(force=false) {
   addBreadthCardListeners();
   updateGhSetupStatus();
   checkBreadthDivergence();
-  saveBreadthToday();
+  saveBreadthToday(false);
 }
 
 // ─── BREADTH HISTORY ──────────────────────────────────────────────────────────
@@ -1902,7 +1897,7 @@ function updateGhSetupStatus() {
     el.textContent = '✓ GitHub connected — history saves automatically';
     el.style.color = 'var(--green)';
   } else if (!hasToken) {
-    el.innerHTML = '⚠ No GitHub token — <a href="#" onclick="event.preventDefault();getGithubToken(true);updateGhSetupStatus()" style="color:var(--accent)">click to set token</a>';
+    el.innerHTML = '⚠ No GitHub token — <a href="#" onclick="event.preventDefault();getGithubToken(true);updateGhSetupStatus();saveBreadthToday(false)" style="color:var(--accent)">click to set token</a>';
   } else {
     el.textContent = '⚠ GH_OWNER / GH_REPO not set in code';
     el.style.color = 'var(--gold)';
@@ -1964,8 +1959,8 @@ async function ghReadFile(prompt_if_missing=false) {
   }
 }
 
-async function ghWriteFile(rows, sha) {
-  const token = getGithubToken(true);
+async function ghWriteFile(rows, sha, interactive = true) {
+  const token = getGithubToken(interactive);
   if (!token || !GH_OWNER || !GH_REPO) return false;
   try {
     const body = { message: 'breadth: ' + new Date().toISOString().slice(0,10),
@@ -1980,7 +1975,7 @@ async function ghWriteFile(rows, sha) {
   } catch(e) { console.warn('[gh write]', e.message); return false; }
 }
 
-async function saveBreadthToday() {
+async function saveBreadthToday(interactive = true) {   // interactive = false for automatic runs: never open a prompt
   if (!GH_OWNER || !GH_REPO) return;
   const { above20, above50, above200, up, down, highs, lows } = breadthState;
   if (above20 == null) return;
@@ -1994,13 +1989,19 @@ async function saveBreadthToday() {
     return;
   }
 
+  if (!interactive && !getGithubToken(false)) {                // automatic run and no token: say so quietly, never prompt
+    const st = document.getElementById('bhSaveStatus');
+    if (st) st.textContent = 'Not saved: no GitHub token (use the "click to set token" link under the breadth cards)';
+    return;
+  }
+
   const tot = (up??0) + (down??0);
   const adv_pct = tot > 0 ? parseFloat((up/tot*100).toFixed(1)) : null;
   const today = now.toISOString().slice(0,10);
   const statusEl = document.getElementById('bhSaveStatus');
   if (statusEl) statusEl.textContent = 'Saving to GitHub…';
 
-  const existing = await ghReadFile(true);
+  const existing = await ghReadFile(interactive);
   if (!existing) { if (statusEl) statusEl.textContent = 'GitHub not configured — set token first.'; return; }
 
   // Filter out: today's existing entry (we replace with latest) + any weekend dates
@@ -2016,7 +2017,7 @@ async function saveBreadthToday() {
     adv: up, dec: down, adv_pct, highs, lows });
   rows.sort((a,b) => a.date.localeCompare(b.date));
 
-  const ok = await ghWriteFile(rows, existing.sha);
+  const ok = await ghWriteFile(rows, existing.sha, interactive);
   if (statusEl) statusEl.textContent = ok
     ? `✓ Saved ${today} to ${GH_FILE}`
     : '✗ Save failed — check token & repo config';
@@ -2209,12 +2210,6 @@ function addBreadthCardListeners() {
   });
 }
 
-document.getElementById('breadthBtn').addEventListener('click', () => {
-  breadthVisible = !breadthVisible;
-  document.getElementById('breadthPanel').classList.toggle('visible', breadthVisible);
-  document.getElementById('breadthBtn').classList.toggle('active', breadthVisible);
-  if (breadthVisible) loadBreadth();
-});
 
 // ─── WATCHLIST ────────────────────────────────────────────────────────────────
 const WATCHLIST = [
@@ -4669,7 +4664,7 @@ document.getElementById('refreshBtn').addEventListener('click', () => {
   loadSentiment();
   loadAll();
   loadWatchlist();
-  if (breadthVisible) loadBreadth(true);
+  loadBreadth(true);
   if (newsVisible) loadNews(true);
 });
 
@@ -4681,10 +4676,17 @@ loadMarketOverview();
 loadSentiment();
 loadAll();
 // Fetch the watchlist's data once we know which list to use (a newer GitHub copy may replace this browser's; waits at most ~2 s)
-syncWatchlistAtStartup().then(() => { renderWatchlist(); renderScorecard(); loadWatchlist(); });
+renderBreadth();           // the breadth panel is always on screen: show its placeholders straight away
+document.getElementById('breadthTimestamp').textContent = 'loading after the watchlist…';
+syncWatchlistAtStartup().then(async () => {
+  renderWatchlist(); renderScorecard();
+  try { await loadWatchlist(); }
+  finally { loadBreadth(); }                                          // breadth loads once your watchlist is in, so the two don't compete
+});
 setupSentimentClicks();
 setTimeout(() => loadEarningsCalendar(), 4000);  // background load so watchlist row markers appear
-setTimeout(() => syncIndicatorArchive(), 3000);   // top up / save the RSP, IWM, QQQE history in the background
+setTimeout(() => syncIndicatorArchive(), 3000);
+setInterval(() => { if (!document.hidden) loadBreadth(true); }, 60 * 60 * 1000);   // the panel is always on, so it really does refresh hourly (while this tab is visible)   // top up / save the RSP, IWM, QQQE history in the background
 
 </script>
 </body>
