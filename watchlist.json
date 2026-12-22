@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": 1797982209394,
+ "updated": 1797983396129,
  "groups": [
   {
    "group": "PHOTONICS",
@@ -279,7 +279,8 @@
     "RCL",
     "SN",
     "YUM",
-    "ABNB"
+    "ABNB",
+    "HLF"
    ]
   },
   {
