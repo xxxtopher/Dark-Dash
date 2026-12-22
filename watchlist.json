@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": 1797982159059,
+ "updated": 1797982192011,
  "groups": [
   {
    "group": "PHOTONICS",
@@ -231,7 +231,8 @@
     "VRTX",
     "THC",
     "AMLX",
-    "REGN"
+    "REGN",
+    "BIIB"
    ]
   },
   {
