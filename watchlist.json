@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": 1797983396129,
+ "updated": 1797984921999,
  "groups": [
   {
    "group": "PHOTONICS",
@@ -168,7 +168,8 @@
     "TWLO",
     "ANT",
     "APPN",
-    "CVLT"
+    "CVLT",
+    "ZETA"
    ]
   },
   {
