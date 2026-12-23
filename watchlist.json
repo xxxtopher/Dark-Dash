@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": 1797985029106,
+ "updated": 1797986544612,
  "groups": [
   {
    "group": "PHOTONICS",
@@ -330,7 +330,8 @@
     "ZETA",
     "U",
     "APP",
-    "RBLX"
+    "RBLX",
+    "MGNI"
    ]
   }
  ]
