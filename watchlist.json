@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": 1797985011456,
+ "updated": 1797985029106,
  "groups": [
   {
    "group": "PHOTONICS",
@@ -326,7 +326,12 @@
   {
    "group": "ONLINE ADVERTISING",
    "color": "#90f4f2",
-   "tickers": []
+   "tickers": [
+    "ZETA",
+    "U",
+    "APP",
+    "RBLX"
+   ]
   }
  ]
 }
