@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": 1798617836646,
+ "updated": 1798671778005,
  "groups": [
   {
    "group": "PHOTONICS",
@@ -300,7 +300,8 @@
     "CSCO",
     "CHKP",
     "NTSK",
-    "ATEN"
+    "ATEN",
+    "S"
    ]
   },
   {
