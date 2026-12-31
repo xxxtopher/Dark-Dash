@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": 1798671778005,
+ "updated": 1798705867775,
  "groups": [
   {
    "group": "PHOTONICS",
@@ -325,7 +325,8 @@
     "RGTI",
     "QUBT",
     "LAES",
-    "ARQQ"
+    "ARQQ",
+    "QNT"
    ]
   },
   {
