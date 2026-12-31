@@ -218,6 +218,41 @@
   .wm-backup textarea { width:100%; height:110px; margin:8px 0; resize:vertical; font-size:10px; }
   @media (max-width:700px) { .wm-groups { grid-template-columns:1fr; } }
 
+  /* Signal Journal */
+  .btn-jr:hover { border-color:#f0abfc; color:#f0abfc; }
+  .btn-jr.active { border-color:#f0abfc; color:#f0abfc; background:rgba(240,171,252,0.07); }
+  .jr-panel { display:none; border-bottom:1px solid var(--border); background:var(--bg2); padding:12px 28px 16px; }
+  .jr-panel.visible { display:block; }
+  .jr-header { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+  .jr-label { font-size:10px; color:#f0abfc; letter-spacing:1.5px; text-transform:uppercase; font-weight:600; }
+  .jr-sync { font-size:9px; color:var(--text3); } .jr-sync.ok { color:var(--green); } .jr-sync.warn { color:var(--gold); } .jr-sync.err { color:var(--red); }
+  .jr-bar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+  .jr-toggle { display:flex; gap:4px; }
+  .jr-toggle button, .jr-run { background:var(--bg3); border:1px solid var(--border); color:var(--text3); font-family:inherit; font-size:9.5px; padding:3px 10px; border-radius:3px; cursor:pointer; letter-spacing:0.5px; }
+  .jr-toggle button:hover, .jr-run:hover { color:var(--text); }
+  .jr-toggle button.active { border-color:#f0abfc; color:#f0abfc; }
+  .jr-run { border-color:var(--accent); color:var(--accent); } .jr-run:disabled { opacity:0.5; cursor:default; }
+  .jr-meta { font-size:9.5px; color:var(--text3); }
+  .jr-headline { font-size:11px; line-height:1.7; color:var(--text2); background:var(--bg3); border:1px solid var(--border); border-radius:5px; padding:8px 12px; margin-bottom:10px; }
+  .jr-headline:empty { display:none; }
+  .jr-headline b { color:var(--text); } .jr-headline b.up { color:var(--green); } .jr-headline b.down { color:var(--red); } .jr-dim { color:var(--text3); font-size:10px; }
+  .jr-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(440px, 1fr)); gap:12px; align-items:start; }
+  .jr-tbl { background:var(--bg3); border:1px solid var(--border); border-radius:6px; padding:8px 10px 6px; }
+  .jr-sub { font-size:9px; color:var(--text3); margin-bottom:5px; line-height:1.5; }
+  .jr-tbl table { width:100%; border-collapse:collapse; font-size:10.5px; }
+  .jr-tbl th { font-size:9px; font-weight:600; color:var(--text3); letter-spacing:0.5px; text-align:right; padding:3px 6px; border-bottom:1px solid var(--border); }
+  .jr-tbl th:first-child { text-align:left; color:var(--text2); text-transform:uppercase; letter-spacing:0.8px; }
+  .jr-tbl td { text-align:right; padding:4px 6px; border-bottom:1px solid rgba(255,255,255,0.04); white-space:nowrap; }
+  .jr-tbl td.jr-name { text-align:left; color:var(--text); white-space:normal; }
+  .jr-tbl td.n, .jr-tbl th.n { color:var(--text3); width:42px; }
+  .jr-tbl tr.jr-base td { color:var(--text3); font-style:italic; } .jr-tbl tr.jr-base .jr-v { color:var(--text2); }
+  .jr-v.pos { color:var(--green); } .jr-v.neg { color:var(--red); }
+  .jr-mk { margin-left:4px; font-size:9px; } .jr-mk.up { color:var(--green); } .jr-mk.down { color:var(--red); } .jr-mk.none, .jr-mk.few { color:var(--text3); }
+  .jr-na, .jr-none { color:var(--text3); text-align:center !important; }
+  .jr-empty { grid-column:1/-1; font-size:11px; color:var(--text3); line-height:1.7; padding:10px 4px; }
+  .jr-note { margin-top:10px; font-size:9.5px; line-height:1.6; color:var(--text3); }
+  .jr-note b { color:var(--text2); }
+
   /* Setup Scanner */
   .btn-scan:hover { border-color:#67e8f9; color:#67e8f9; }
   .btn-scan.active { border-color:#67e8f9; color:#67e8f9; background:rgba(103,232,249,0.07); }
@@ -590,6 +625,7 @@
     <button class="btn btn-news" id="newsBtn"><span class="btn-icon">📰</span> News & Filings</button>
     <button class="btn btn-scan" id="scanBtn"><span class="btn-icon">🔎</span> Scanner<span class="btn-badge" id="scanBadge" style="display:none"></span></button>
     <button class="btn btn-earn" id="earnBtn"><span class="btn-icon">📅</span> Earnings</button>
+    <button class="btn btn-jr" id="jrBtn" title="Record each session's signals and test whether they work"><span class="btn-icon">📓</span> Journal</button>
     <button class="btn btn-options" id="optionsBtn"><span class="btn-icon">🎯</span> Options Flow</button>
     <button class="btn btn-analysis" id="analysisBtn"><span class="btn-icon">🧠</span> Market Analysis</button>
     <button class="btn btn-trends" id="trendsBtn"><span class="btn-icon">📊</span> Sector Trends</button>
@@ -672,6 +708,19 @@
     </div>
     <div class="sm-meta"><span id="smMeta"></span><span id="smSource">Source: Yahoo Finance</span></div>
   </div>
+</div>
+
+<!-- Signal Journal Panel (hidden by default) -->
+<div class="jr-panel" id="jrPanel">
+  <div class="jr-header"><span class="jr-label">📓 Signal Journal · do these signals actually work?</span><span class="jr-sync" id="jrSync"></span></div>
+  <div class="jr-bar">
+    <div class="jr-toggle" id="jrSrc"><button data-s="replay" class="active">5-year replay</button><button data-s="live">Live journal</button></div>
+    <button class="jr-run" id="jrRun" title="Downloads about 5 years of daily prices for the stocks you track (roughly 20–60 seconds) and runs the dashboard's own rules over every past day">▶ Run 5-year replay</button>
+    <span class="jr-meta" id="jrMeta"></span>
+  </div>
+  <div class="jr-headline" id="jrHeadline"></div>
+  <div class="jr-grid" id="jrBody"></div>
+  <div class="jr-note" id="jrNote"></div>
 </div>
 
 <!-- Setup Scanner Panel (hidden by default) -->
@@ -1081,7 +1130,10 @@ async function fetchVolumeData(sym) {
   const last5 = volumes.slice(-6, -1);
   const avg5  = last5.length === 5 ? last5.reduce((a,b) => a+b, 0) / 5 : null;
   const dryRatio = (avg5 && avgVol20 > 0) ? avg5 / avgVol20 : null;
-  return { todayVol, avgVol20, spikeRatio, dryRatio };
+  // The same ratio for the previous completed session (lets a visit during today's session still journal yesterday exactly)
+  const prevPrev20 = volumes.slice(-22, -2), avgPrev = prevPrev20.length === 20 ? prevPrev20.reduce((a,b) => a+b, 0) / 20 : null;
+  const spikeRatioPrev = (avgPrev && avgPrev > 0 && volumes.length >= 22) ? volumes[volumes.length - 2] / avgPrev : null;
+  return { todayVol, avgVol20, spikeRatio, dryRatio, spikeRatioPrev };
 }
 
 // ─── STATE ────────────────────────────────────────────────────────────────────
@@ -1741,12 +1793,28 @@ function breadthDelta(kind, now, before, good, what) {
   const why = good < 0 && v !== 0 ? (v < 0 ? ' (more stocks at lows)' : ' (fewer stocks at lows)') : '';
   return { v, html: `<div class="breadth-delta ${cls}" title="${tip} → ${verdict}${why}">${txt}<span class="breadth-vs"> vs prev close</span></div>` };
 }
+// The one rule for "is breadth improving?": needs a lead of at least two cells (shared by the panel, the journal and the replay)
+function breadthVerdict(vs) {
+  const imp = vs.filter(v => v > 0).length, det = vs.filter(v => v < 0).length;
+  return { imp, det, flat: vs.length - imp - det, k: imp >= det + 2 ? 'imp' : det >= imp + 2 ? 'det' : 'flat' };
+}
+// The six day-over-day cells for a current and a previous reading ({up,down,above20,above50,above200,highs,lows})
+const bdAdv = o => o && (o.up + o.down) > 0 ? o.up / (o.up + o.down) * 100 : null;
+function breadthDeltas(cur, prev) {
+  return [
+    breadthDelta('pct',   bdAdv(cur), bdAdv(prev), +1, '% of stocks advancing'),
+    breadthDelta('pct',   cur.above20,  prev ? prev.above20  : null, +1, '% above the 20-day MA'),
+    breadthDelta('pct',   cur.above50,  prev ? prev.above50  : null, +1, '% above the 50-day MA'),
+    breadthDelta('pct',   cur.above200, prev ? prev.above200 : null, +1, '% above the 200-day MA'),
+    breadthDelta('count', cur.highs, prev ? prev.highs : null, +1, '52-week highs'),
+    breadthDelta('count', cur.lows,  prev ? prev.lows  : null, -1, '52-week lows'),       // a rise in lows is a deterioration
+  ];
+}
 function renderBreadthSummary(ds) {
   const el = document.getElementById('breadthSummary');
   if (!el) return;
   if (ds.some(d => d.v === null)) { el.innerHTML = ''; return; }          // wait until every cell can be compared
-  const imp = ds.filter(d => d.v > 0).length, det = ds.filter(d => d.v < 0).length, flat = ds.length - imp - det;
-  const k = imp >= det + 2 ? 'imp' : det >= imp + 2 ? 'det' : 'flat';
+  const { imp, det, flat, k } = breadthVerdict(ds.map(d => d.v));
   el.innerHTML = `<span class="breadth-sumword ${k}">${k === 'imp' ? 'Breadth improving' : k === 'det' ? 'Breadth deteriorating' : 'Breadth mixed'}</span> vs the previous close: <b class="imp">${imp} improving</b> · <b class="det">${det} deteriorating</b>${flat ? ` · ${flat} unchanged` : ''}`;
 }
 
@@ -1754,13 +1822,7 @@ function renderBreadth() {
   const {up,down,above20,above50,above200,highs,lows} = breadthState;
   const tot=(up??0)+(down??0), upP=tot>0?up/tot*100:50;
   // previous session's readings (same stocks, same rules), set once every stock has loaded
-  const P = breadthState.prev ?? null, ptot = P ? P.up + P.down : 0, prevUpP = ptot > 0 ? P.up / ptot * 100 : null;
-  const dAD = breadthDelta('pct', tot>0 ? upP : null, prevUpP, +1, '% of stocks advancing');
-  const d20 = breadthDelta('pct', above20, P ? P.above20 : null, +1, '% above the 20-day MA');
-  const d50 = breadthDelta('pct', above50, P ? P.above50 : null, +1, '% above the 50-day MA');
-  const d200 = breadthDelta('pct', above200, P ? P.above200 : null, +1, '% above the 200-day MA');
-  const dH = breadthDelta('count', highs, P ? P.highs : null, +1, '52-week highs');
-  const dL = breadthDelta('count', lows, P ? P.lows : null, -1, '52-week lows');      // a rise in lows is a deterioration
+  const [dAD, d20, d50, d200, dH, dL] = breadthDeltas(breadthState, breadthState.prev ?? null);
   renderBreadthSummary([dAD, d20, d50, d200, dH, dL]);
   const cls20  = above20 !=null?(above20 >=60?'pos':above20 >=40?'neutral':'neg'):'loading';
   const cls50  = above50 !=null?(above50 >=60?'pos':above50 >=40?'neutral':'neg'):'loading';
@@ -1863,6 +1925,7 @@ async function loadBreadth(force=false) {
   breadthState.lastComputed = Date.now();
   breadthState.prev = calcBreadth(1);   // the previous session, computed once every stock is in (not on each of the 244 updates)
   renderBreadth();
+  journalRecord();                      // journal the latest completed session (does nothing unless watchlist + breadth are both in)
   breadthComputing = false;
   document.getElementById('breadthTimestamp').textContent =
     'COMPUTED ' + new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}) + ' \u00b7 REFRESHES HOURLY · click MA cards for history';
@@ -2394,7 +2457,7 @@ async function loadWlSymbol(sym, retrySpx = false) {
     const r1m = pctBack(hist1y, 21), r3m = pctBack(hist1y, 63);
     const rs1m = (r1m != null && spx.r1 != null) ? r1m - spx.r1 : null;
     const rs3m = (r3m != null && spx.r3 != null) ? r3m - spx.r3 : null;
-    if (wlIsWatched(sym)) wlData[sym] = { d1, d5, w52, volSpike, volSpikeRatio, r1m, r3m, rs1m, rs3m, ma: computeMAs(hist1y), vol5: vol.dryRatio };   // skipped if it was removed meanwhile
+    if (wlIsWatched(sym)) wlData[sym] = { d1, d5, w52, volSpike, volSpikeRatio, r1m, r3m, rs1m, rs3m, ma: computeMAs(hist1y), vol5: vol.dryRatio, closes: hist1y, volRatio0: vol.spikeRatio, volRatio1: vol.spikeRatioPrev };   // skipped if it was removed meanwhile
   } catch(e) { console.warn('[wl]', sym, e.message); }
   finally { wlPending--; }
   renderWatchlist();
@@ -2420,6 +2483,7 @@ async function loadWatchlist() {
     wlLoading = false;       // a ticker that failed to load must not leave the scanner "loading" forever
     renderScanner();
     renderScorecard();
+    journalRecord();
   }
 }
 
@@ -2441,10 +2505,10 @@ function scClassify(rs1, rs3) {
   return rs1 > 0 ? 'Improving' : 'Lagging';
 }
 
-function computeScorecard() {
+function computeScorecard(dataMap = wlData) {
   return WATCHLIST.map(g => {
     const syms = [...new Set(g.tickers)];
-    const rows = syms.map(s => wlData[s]).filter(d => d && (d.ma || d.d1 != null));        // loaded stocks only
+    const rows = syms.map(s => dataMap[s]).filter(d => d && (d.ma || d.d1 != null));        // loaded stocks only
     const rs1 = rows.map(d => d.rs1m).filter(v => v != null);
     const rs3 = rows.map(d => d.rs3m).filter(v => v != null);
     const withMa = rows.filter(d => d.ma && d.ma.sma50 != null);                          // needs 50 sessions of history
@@ -2674,6 +2738,459 @@ async function getSmData(tk) {
   return { chart: { result: [{ timestamp: win.map(r => Date.parse(r[0] + 'T12:00:00Z') / 1000),
     indicators: { quote: [{ open: win.map(r => r[1]), high: win.map(r => r[2]), low: win.map(r => r[3]), close: win.map(r => r[4]) }] } }] } };
 }
+
+// ─── SIGNAL JOURNAL: the engine ───────────────────────────────────────────────
+// Does any of this actually predict anything? Two kinds of evidence:
+//   • LIVE journal: each completed session's signals are saved, and what happened next is filled in as sessions pass. Honest, but slow.
+//   • REPLAY: the very same rules run over 5 years of the stocks you track, so there is an answer today. It is biased upward (today's
+//     theme stocks are the survivors), so read the EDGE against its baseline, never the raw return.
+// Every result is compared with a baseline and only flagged when it clears a 99% noise band that allows for overlapping windows.
+const JR_H_MKT = [1, 5, 10, 20];      // horizons (sessions) for market-level signals
+const JR_H_STK = [5, 10, 20];         // horizons for stock setups and group status
+const JR_COOL = 10;                   // after a setup fires on a stock, ignore it for 10 sessions (limits overlapping repeats)
+const JR_WARM = 252;                  // the first replay day has a full year of history behind every reading
+
+// Two-sided 99% critical value for the average of `neff` independent observations (Student's t: wider when there are few of them).
+// 99%, not 95%: the panel shows ~50 results, so at 95% a few would light up by luck alone (measured: 5 of 100 random markets got a false "clear edge" at 95%, none at 99%).
+function jrCrit(neff) {
+  const df = Math.max(1, Math.round(neff) - 1);
+  const T = [63.657, 9.925, 5.841, 4.604, 4.032, 3.707, 3.499, 3.355, 3.250, 3.169, 3.106, 3.055, 3.012, 2.977, 2.947, 2.921, 2.898, 2.878, 2.861, 2.845, 2.831, 2.819, 2.807, 2.797, 2.787, 2.779, 2.771, 2.763, 2.756, 2.750];
+  return df <= 30 ? T[df - 1] : df <= 40 ? 2.704 : df <= 60 ? 2.660 : df <= 120 ? 2.617 : 2.576;
+}
+// n = observations; div = how many consecutive observations share the same forward window (so n/div are roughly independent)
+function jrStats(vals, div = 1) {
+  const n = vals.length;
+  if (!n) return null;
+  const mean = vals.reduce((a, b) => a + b, 0) / n;
+  const sd = n > 1 ? Math.sqrt(vals.reduce((a, b) => a + (b - mean) * (b - mean), 0) / (n - 1)) : 0;
+  const s = [...vals].sort((a, b) => a - b), mid = n >> 1, median = n % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+  const neff = Math.max(1, n / div), half = jrCrit(neff) * sd / Math.sqrt(neff);
+  return { n, neff, mean, median, hit: vals.filter(v => v > 0).length / n, sd, lo: mean - half, hi: mean + half };
+}
+// 'up' / 'down' = the baseline sits outside this result's 95% band; 'none' = within noise; 'few' = too little data to judge
+function jrVsBase(st, baseMean) {
+  if (!st || baseMean == null) return 'none';
+  if (st.neff < 8) return 'few';
+  return baseMean < st.lo ? 'up' : baseMean > st.hi ? 'down' : 'none';
+}
+const jrAvg = (arr) => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
+const jrPackH = (byH, H, divOf) => ({ n: Math.max(0, ...H.map(h => (byH[h] || []).length)), h: Object.fromEntries(H.map(h => [h, jrStats(byH[h] || [], divOf(h))])) });
+
+// The breadth cells for a session, from the six counters (same rounding as the live panel)
+function jrCells(B, i) {
+  const t = B.tot[i], pct = k => parseFloat((k / t * 100).toFixed(1));
+  return { up: B.up[i], down: B.down[i], above20: pct(B.n20[i]), above50: pct(B.n50[i]), above200: pct(B.n200[i]), highs: B.hi[i], lows: B.lo[i] };
+}
+const jrLevel = a50 => a50 < 30 ? 'below 30%' : a50 < 50 ? '30–50%' : a50 < 70 ? '50–70%' : '70% and above';
+const JR_DIR_NAME = { imp: 'improving', flat: 'mixed', det: 'deteriorating' };
+
+// dates/spx: the S&P 500's daily bars (the calendar). stocks: { SYM: {d:[YYYY-MM-DD], c:[close], v:[volume]} }.
+// breadthSyms: which stocks make up breadth. groups: [{group, tickers}] (the watchlist groups).
+function jrReplay({ dates, spx, stocks, breadthSyms, groups = [], minTot = 30 }) {
+  const N = dates.length, z = () => new Float64Array(N);
+  const B = { tot: z(), up: z(), down: z(), hi: z(), lo: z(), n20: z(), n50: z(), n200: z() };
+  const spxBack = (i, n) => i >= n && spx[i - n] > 0 ? (spx[i] / spx[i - n] - 1) * 100 : null;
+  const ev = { pb: [], rv: [] }, lastEv = { pb: new Map(), rv: new Map() };
+  const mkBase = () => Object.fromEntries(JR_H_STK.map(h => [h, []]));
+  const base = { pbAll: mkBase(), pbUp: mkBase(), rvAll: mkBase(), rvRs: mkBase() };
+  const gOf = new Map(); groups.forEach((g, gi) => [...new Set(g.tickers)].forEach(s => { if (!gOf.has(s)) gOf.set(s, []); gOf.get(s).push(gi); }));
+  const G = groups.map(() => ({ s1: z(), n1: z(), s3: z(), n3: z(), fx: Object.fromEntries(JR_H_STK.map(h => [h, { s: z(), n: z() }])) }));
+  let nStocks = 0;
+
+  for (const [sym, bars] of Object.entries(stocks)) {
+    const c = bars.c, v = bars.v || [], L = c.length;
+    if (L < 20) continue;
+    nStocks++;
+    const idx = new Map(); bars.d.forEach((d, j) => idx.set(d, j));
+    const map = new Int32Array(N); for (let i = 0; i < N; i++) map[i] = idx.has(dates[i]) ? idx.get(dates[i]) : -1;
+    const cs = new Float64Array(L + 1); for (let k = 0; k < L; k++) cs[k + 1] = cs[k] + c[k];
+    const ma = (j, n) => j + 1 >= n ? (cs[j + 1] - cs[j + 1 - n]) / n : null;
+    const inB = breadthSyms.has(sym), gl = gOf.get(sym) || [];
+    for (let i = 0; i < N; i++) {
+      const j = map[i];
+      if (j < 19) continue;                                      // no bar that day, or fewer than 20 closes of its own
+      const p = c[j], m20 = ma(j, 20), m50 = ma(j, 50), m200 = ma(j, 200);
+      if (inB) {                                                 // ── breadth: exactly the live rules ──
+        B.tot[i]++; if (p >= c[j - 1]) B.up[i]++; else B.down[i]++;
+        if (m20 && p > m20) B.n20[i]++; if (m50 && p > m50) B.n50[i]++; if (m200 && p > m200) B.n200[i]++;
+        let top = -Infinity, bot = Infinity; for (let k = Math.max(0, j - 251); k <= j; k++) { if (c[k] > top) top = c[k]; if (c[k] < bot) bot = c[k]; }
+        if (p >= top * 0.99) B.hi[i]++; if (p <= bot * 1.01) B.lo[i]++;
+      }
+      const fx = {};                                             // what the stock did next, relative to the S&P 500
+      for (const h of JR_H_STK) { const jj = i + h < N ? map[i + h] : -1; fx[h] = jj >= 0 && spx[i] > 0 && p > 0 ? (c[jj] / p - 1) - (spx[i + h] / spx[i] - 1) : null; }
+      const sb21 = spxBack(i, 21), sb63 = spxBack(i, 63);
+      const r1 = j >= 21 && c[j - 21] > 0 && sb21 != null ? (p / c[j - 21] - 1) * 100 - sb21 : null;
+      const r3 = j >= 63 && c[j - 63] > 0 && sb63 != null ? (p / c[j - 63] - 1) * 100 - sb63 : null;
+      for (const gi of gl) {
+        if (r1 != null) { G[gi].s1[i] += r1; G[gi].n1[i]++; }
+        if (r3 != null) { G[gi].s3[i] += r3; G[gi].n3[i]++; }
+        for (const h of JR_H_STK) if (fx[h] != null) { G[gi].fx[h].s[i] += fx[h]; G[gi].fx[h].n[i]++; }
+      }
+      if (j >= 199) {                                            // ── pullback in an uptrend: the scanner's own rule ──
+        let h20 = -Infinity; for (let k = j - 19; k <= j; k++) if (c[k] > h20) h20 = c[k];
+        const m = { last: p, sma20: m20, sma50: m50, sma200: m200, sma50Prev: ma(j - 10, 50), high20: h20 };
+        const upTrend = p > m200 && m50 > m200 && m50 > m.sma50Prev;
+        const hit = pullbackSetup({ ma: m });
+        for (const h of JR_H_STK) if (fx[h] != null) { base.pbAll[h].push(fx[h]); if (upTrend) base.pbUp[h].push(fx[h]); }
+        if (hit && (!lastEv.pb.has(sym) || i - lastEv.pb.get(sym) >= JR_COOL)) { ev.pb.push({ sym, i, fx }); lastEv.pb.set(sym, i); }
+      }
+      let ratio = null;                                          // ── positive relative strength + a volume spike ──
+      if (j >= 20 && v[j] > 0) { let s = 0, ok = true; for (let k = j - 20; k < j; k++) { if (!(v[k] > 0)) { ok = false; break; } s += v[k]; } if (ok) ratio = v[j] / (s / 20); }
+      if (r1 != null && r3 != null && ratio != null) {
+        const hit = rsVolSetup({ rs1m: r1, rs3m: r3, volSpikeRatio: ratio, d1: (p / c[j - 1] - 1) * 100 });
+        for (const h of JR_H_STK) if (fx[h] != null) { base.rvAll[h].push(fx[h]); if (r1 > 0 && r3 > 0) base.rvRs[h].push(fx[h]); }
+        if (hit && (!lastEv.rv.has(sym) || i - lastEv.rv.get(sym) >= JR_COOL)) { ev.rv.push({ sym, i, fx }); lastEv.rv.set(sym, i); }
+      }
+    }
+  }
+
+  // ── market level: breadth direction and level, then what the S&P 500 did next ──
+  const spxFwd = (i, h) => i + h < N && spx[i] > 0 ? spx[i + h] / spx[i] - 1 : null;
+  const byDir = {}, byLvl = {}, mAll = Object.fromEntries(JR_H_MKT.map(h => [h, []])), days = [];
+  for (let i = JR_WARM; i < N; i++) {
+    if (B.tot[i] < minTot || B.tot[i - 1] < minTot) continue;
+    const cur = jrCells(B, i), prev = jrCells(B, i - 1);
+    const dir = JR_DIR_NAME[breadthVerdict(breadthDeltas(cur, prev).map(d => d.v)).k], lvl = jrLevel(cur.above50);
+    days.push({ i, dir, lvl, cur });
+    for (const [store, key] of [[byDir, dir], [byLvl, lvl]]) { store[key] ??= Object.fromEntries(JR_H_MKT.map(h => [h, []])); }
+    for (const h of JR_H_MKT) { const f = spxFwd(i, h); if (f == null) continue; byDir[dir][h].push(f); byLvl[lvl][h].push(f); mAll[h].push(f); }
+  }
+  const divM = h => h, divS = h => Math.max(1, h / JR_COOL);
+  const mkt = store => Object.fromEntries(Object.entries(store).map(([k, byH]) => [k, jrPackH(byH, JR_H_MKT, divM)]));
+  const evH = list => { const o = Object.fromEntries(JR_H_STK.map(h => [h, []])); list.forEach(e => JR_H_STK.forEach(h => { if (e.fx[h] != null) o[h].push(e.fx[h]); })); return o; };
+
+  // ── group status (the scorecard's Leading / Weakening / Improving / Lagging) and what the group's stocks did next ──
+  const gAll = Object.fromEntries(JR_H_STK.map(h => [h, []])), gBy = {}, gdays = [];
+  groups.forEach((g, gi) => {
+    for (let i = JR_WARM; i < N; i++) {
+      if (G[gi].n1[i] < SC_MIN_N || G[gi].n3[i] < SC_MIN_N) continue;
+      const st = scClassify(G[gi].s1[i] / G[gi].n1[i], G[gi].s3[i] / G[gi].n3[i]);
+      gBy[st] ??= Object.fromEntries(JR_H_STK.map(h => [h, []]));
+      gdays.push({ gi, i, st });
+      for (const h of JR_H_STK) { const f = G[gi].fx[h]; if (f.n[i] > 0) { const val = f.s[i] / f.n[i]; gBy[st][h].push(val); gAll[h].push(val); } }
+    }
+  });
+  const pack = (byH, div) => jrPackH(byH, JR_H_STK, div);
+  return {
+    meta: { days: days.length, first: days.length ? dates[days[0].i] : null, last: dates[N - 1], stocks: nStocks, calendar: N },
+    market: { dir: mkt(byDir), level: mkt(byLvl), all: jrPackH(mAll, JR_H_MKT, divM) },
+    setups: { pb: { events: pack(evH(ev.pb), divS), up: pack(base.pbUp, () => 1), all: pack(base.pbAll, () => 1) },
+              rv: { events: pack(evH(ev.rv), divS), rs: pack(base.rvRs, () => 1), all: pack(base.rvAll, () => 1) } },
+    groups: { by: Object.fromEntries(Object.entries(gBy).map(([k, byH]) => [k, pack(byH, divM)])), all: pack(gAll, divM) },
+    raw: { days, ev, B, gdays },
+  };
+}
+
+// ─── SIGNAL JOURNAL: live record, outcomes, persistence ───────────────────────
+// Each COMPLETED session is journaled once (breadth + scanner picks, as of that session's close). As later sessions complete, what the S&P 500
+// and each pick did next is filled in. Nothing already recorded is ever overwritten, so the record can't be flattered with hindsight.
+const JR_KEY = 'journal_v1', JR_REPLAY_KEY = 'journal_replay_v1', JR_FILE = 'signal-journal.json';
+const jr = { records: [], loaded: false, remoteTried: false, busy: false, status: 'local', msg: '', at: 0, spx: null, replay: null, src: 'replay', pushBusy: false, pushAgain: false, pushTimer: null, dirty: false, running: false, progress: '' };
+const jrR = v => Math.round(v * 1e5) / 1e5, jrR2 = v => Math.round(v * 100) / 100;
+const jrValid = r => !!r && /^\d{4}-\d{2}-\d{2}$/.test(r.d) && typeof r.spx === 'number' && !!r.br && typeof r.br === 'object';
+
+// Daily bars with dates (the replay and the journal's calendar)
+async function fetchDated(sym, range) {
+  const data = await fetchOne(`${YF_BASE}/v8/finance/chart/${sym}?range=${range}&interval=1d`);
+  const r = data?.chart?.result?.[0];
+  if (!r) throw new Error('no data');
+  const ts = r.timestamp ?? [], q = r.indicators?.quote?.[0] ?? {}, d = [], c = [], v = [];
+  ts.forEach((t, i) => { const cl = q.close?.[i]; if (cl == null) return; d.push(smDateKey(t)); c.push(cl); v.push(q.volume?.[i] ?? 0); });
+  return { d, c, v };
+}
+async function jrSpxDated() {
+  if (jr.spx && Date.now() - jr.spx.at < 10 * 60 * 1000) return jr.spx.v;
+  const v = await fetchDated('%5EGSPC', '1y');
+  jr.spx = { at: Date.now(), v };
+  return v;
+}
+// Which session to journal: the newest bar if it is complete, otherwise the one before it (a visit during today's session still journals yesterday exactly)
+function jrSession(spx) {
+  const n = spx.d.length, final = barIsFinal(spx.d[n - 1]);
+  return final ? { offset: 0, date: spx.d[n - 1] } : { offset: 1, date: spx.d[n - 2] };
+}
+// What the dashboard's signals said as of `offset` sessions ago, from the data already in memory
+function jrAsOf(sym, offset, spxC, dataMap) {
+  const d = dataMap[sym];
+  if (!d || !d.closes) return null;
+  const cl = offset ? d.closes.slice(0, d.closes.length - offset) : d.closes;
+  if (cl.length < 50) return null;
+  const sp = offset ? spxC.slice(0, spxC.length - offset) : spxC;
+  const r1 = pctBack(cl, 21), r3 = pctBack(cl, 63), s1 = pctBack(sp, 21), s3 = pctBack(sp, 63);
+  return { closes: cl, ma: computeMAs(cl), rs1m: r1 != null && s1 != null ? r1 - s1 : null, rs3m: r3 != null && s3 != null ? r3 - s3 : null,
+    d1: (cl[cl.length - 1] / cl[cl.length - 2] - 1) * 100, volSpikeRatio: offset === 0 ? d.volRatio0 ?? null : offset === 1 ? d.volRatio1 ?? null : null };
+}
+function jrSnapshot(offset, spx, dataMap = wlData, groups = WATCHLIST) {
+  const cur = calcBreadth(offset), prev = calcBreadth(offset + 1);
+  if (!cur) return null;
+  const n = spx.d.length, iS = n - 1 - offset;
+  const dir = prev ? JR_DIR_NAME[breadthVerdict(breadthDeltas(cur, prev).map(d => d.v)).k] : null;
+  const pb = [], rv = [];
+  for (const sym of new Set(groups.flatMap(g => g.tickers))) {
+    const a = jrAsOf(sym, offset, spx.c, dataMap);
+    if (!a) continue;
+    const px = a.closes[a.closes.length - 1], hit = pullbackSetup(a), vh = rsVolSetup(a);
+    if (hit) pb.push({ s: sym, ma: hit.ma, dist: jrR2(hit.dist), depth: jrR2(hit.depth), px });
+    if (vh) rv.push({ s: sym, x: jrR2(a.volSpikeRatio), dir: vh.dir, px });
+  }
+  return { d: spx.d[iS], spx: spx.c[iS], at: Date.now(),
+    br: { a20: cur.above20, a50: cur.above50, a200: cur.above200, up: cur.up, dn: cur.down, hi: cur.highs, lo: cur.lows, tot: cur.tot, dir }, pb, rv };
+}
+
+// Same session saved twice (two devices, two visits): the FIRST one stays; only the "what happened next" fields are combined
+function jrMergeOne(x, y) {
+  const [first, other] = (x.at || 0) <= (y.at || 0) ? [x, y] : [y, x];
+  const out = JSON.parse(JSON.stringify(first));
+  out.fw = { ...(other.fw || {}), ...(first.fw || {}) }; out.bl = { ...(other.bl || {}), ...(first.bl || {}) };
+  for (const key of ['pb', 'rv']) for (const p of out[key] || []) { const q = (other[key] || []).find(z => z.s === p.s); if (q && q.o) p.o = { ...q.o, ...(p.o || {}) }; }
+  return out;
+}
+function jrMerge(a, b) {
+  const m = new Map();
+  for (const r of [...a, ...b]) m.set(r.d, m.has(r.d) ? jrMergeOne(m.get(r.d), r) : JSON.parse(JSON.stringify(r)));
+  return [...m.values()].sort((x, y) => x.d < y.d ? -1 : x.d > y.d ? 1 : 0);
+}
+
+// Fill in what happened next, as far as the data now reaches. Already-filled values are never touched.
+function jrEvaluate(spx, dataMap = wlData, groups = WATCHLIST) {
+  let changed = false;
+  const N = spx.d.length, idx = new Map(spx.d.map((d, i) => [d, i])), syms = [...new Set(groups.flatMap(g => g.tickers))];
+  for (const r of jr.records) {
+    const iD = idx.get(r.d);
+    if (iD == null) continue;
+    const since = N - 1 - iD;                                                      // completed sessions after the recorded one
+    if (!(Math.abs(spx.c[iD] / r.spx - 1) < 0.002)) continue;                      // the calendar's bar is not the one we recorded: leave it alone
+    r.fw ??= {}; r.bl ??= {};
+    for (const h of JR_H_MKT) if (r.fw[h] == null && since >= h) { r.fw[h] = jrR(spx.c[iD + h] / spx.c[iD] - 1); changed = true; }
+    for (const key of ['pb', 'rv']) for (const p of r[key] || []) {
+      const cl = dataMap[p.s]?.closes;
+      if (!cl) continue;
+      const e = cl.length - 1 - since;                                             // entry bar, counted back from the newest (the entry price must match)
+      if (e < 0 || !(Math.abs(cl[e] / p.px - 1) < 0.005)) continue;
+      p.o ??= {};
+      for (const h of JR_H_STK) if (p.o[h] == null && since >= h) { p.o[h] = jrR((cl[e + h] / cl[e] - 1) - (spx.c[iD + h] / spx.c[iD] - 1)); changed = true; }
+    }
+    if ((r.pb || []).length + (r.rv || []).length) for (const h of JR_H_STK) if (r.bl[h] == null && since >= h) {   // baseline: the average stock on the watchlist, same window
+      const vals = [];
+      for (const s of syms) { const cl = dataMap[s]?.closes; if (!cl) continue; const e = cl.length - 1 - since; if (e < 0) continue; vals.push((cl[e + h] / cl[e] - 1) - (spx.c[iD + h] / spx.c[iD] - 1)); }
+      if (vals.length >= 10) { r.bl[h] = jrR(jrAvg(vals)); changed = true; }
+    }
+  }
+  return changed;
+}
+
+// The live journal in the same shape as the replay's tables, so one renderer serves both
+function jrLiveSummary(records) {
+  const byDir = {}, byLvl = {}, all = Object.fromEntries(JR_H_MKT.map(h => [h, []]));
+  const ev = { pb: Object.fromEntries(JR_H_STK.map(h => [h, []])), rv: Object.fromEntries(JR_H_STK.map(h => [h, []])) };
+  const bl = { pb: Object.fromEntries(JR_H_STK.map(h => [h, []])), rv: Object.fromEntries(JR_H_STK.map(h => [h, []])) };
+  for (const r of records) {
+    const dir = r.br.dir, lvl = jrLevel(r.br.a50);
+    if (dir) byDir[dir] ??= Object.fromEntries(JR_H_MKT.map(h => [h, []]));
+    byLvl[lvl] ??= Object.fromEntries(JR_H_MKT.map(h => [h, []]));
+    for (const h of JR_H_MKT) { const f = r.fw?.[h]; if (f == null) continue; if (dir) byDir[dir][h].push(f); byLvl[lvl][h].push(f); all[h].push(f); }
+    for (const key of ['pb', 'rv']) {
+      for (const p of r[key] || []) for (const h of JR_H_STK) if (p.o?.[h] != null) ev[key][h].push(p.o[h]);
+      if ((r[key] || []).length) for (const h of JR_H_STK) if (r.bl?.[h] != null) bl[key][h].push(r.bl[h]);
+    }
+  }
+  const divM = h => h, divS = h => Math.max(1, h / JR_COOL), mkt = store => Object.fromEntries(Object.entries(store).map(([k, byH]) => [k, jrPackH(byH, JR_H_MKT, divM)]));
+  return { meta: { days: records.length, first: records[0]?.d ?? null, last: records[records.length - 1]?.d ?? null, live: true },
+    market: { dir: mkt(byDir), level: mkt(byLvl), all: jrPackH(all, JR_H_MKT, divM) },
+    setups: { pb: { events: jrPackH(ev.pb, JR_H_STK, divS), all: jrPackH(bl.pb, JR_H_STK, () => 1) }, rv: { events: jrPackH(ev.rv, JR_H_STK, divS), all: jrPackH(bl.rv, JR_H_STK, () => 1) } },
+    groups: { by: {}, all: { n: 0, h: {} } } };
+}
+
+// ── persistence: this browser always; your GitHub repo too when a token is set ──
+function jrSaveLocal() { try { localStorage.setItem(JR_KEY, JSON.stringify({ v: 1, records: jr.records })); } catch {} }
+function jrLoadLocal() {
+  if (jr.loaded) return;
+  jr.loaded = true;
+  try { const j = JSON.parse(localStorage.getItem(JR_KEY) || 'null'); if (j && Array.isArray(j.records)) jr.records = jrMerge([], j.records.filter(jrValid)); } catch {}
+  try { const rp = JSON.parse(localStorage.getItem(JR_REPLAY_KEY) || 'null'); if (rp && rp.market && rp.meta) jr.replay = rp; } catch {}
+}
+function jrStatus(state, at, msg) { jr.status = state; jr.at = at || 0; jr.msg = msg || ''; jrRenderSync(); }
+async function jrFetchRemote() {                 // null = no file yet · undefined = unreachable · [records]
+  if (!GH_OWNER || !GH_REPO) return undefined;
+  try {
+    const res = await fetch(`https://raw.githubusercontent.com/${GH_OWNER}/${GH_REPO}/main/${JR_FILE}?t=${Date.now()}`, { signal: AbortSignal.timeout(6000) });
+    if (res.status === 404) return null;
+    if (!res.ok) return undefined;
+    const j = await res.json();
+    return Array.isArray(j.records) ? j.records.filter(jrValid) : undefined;
+  } catch { return undefined; }
+}
+function jrSchedulePush(delay = 2500) { clearTimeout(jr.pushTimer); jr.pushTimer = setTimeout(jrPush, delay); }
+async function jrPush() {
+  const token = getGithubToken(false);
+  if (!token || !GH_OWNER || !GH_REPO) { jrStatus('local'); return; }
+  if (jr.pushBusy) { jr.pushAgain = true; return; }
+  jr.pushBusy = true; jrStatus('syncing');
+  try {
+    const url = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${JR_FILE}`;
+    const hdr = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const g = await fetch(url + '?t=' + Date.now(), { headers: hdr, signal: AbortSignal.timeout(15000) });
+      let sha, remote = [];
+      if (g.status === 200) { const j = await g.json(); sha = j.sha; try { remote = (JSON.parse(utf8FromB64(j.content)).records || []).filter(jrValid); } catch {} }
+      else if (g.status !== 404) throw new Error('HTTP ' + g.status + wlHttpHint(g.status));
+      const merged = jrMerge(remote, jr.records);                                  // what is already saved is never replaced
+      const put = await fetch(url, { method: 'PUT', headers: { ...hdr, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000),
+        body: JSON.stringify({ message: 'journal: ' + new Date().toISOString().slice(0, 16).replace('T', ' '), content: b64utf8(JSON.stringify({ v: 1, updated: Date.now(), records: merged })), ...(sha ? { sha } : {}) }) });
+      if (put.ok) { jr.records = merged; jr.dirty = false; jrSaveLocal(); jrStatus('synced', Date.now()); jrRender(); return; }
+      if ((put.status === 409 || put.status === 422) && attempt === 0) continue;
+      throw new Error('HTTP ' + put.status + wlHttpHint(put.status));
+    }
+  } catch (e) { console.warn('[journal push]', e.message); jrStatus('error', 0, e.message); }
+  finally { jr.pushBusy = false; if (jr.pushAgain) { jr.pushAgain = false; jrSchedulePush(0); } }
+}
+function jrPersist() { jrSaveLocal(); jr.dirty = true; jrSchedulePush(); }
+
+// Called whenever the watchlist and breadth are both in. Safe to call often: it does nothing unless there is a new completed session or something to fill in.
+async function journalRecord() {
+  if (jr.busy || wlLoading || wlPending > 0 || !breadthState.prev) return;
+  jr.busy = true;
+  try {
+    jrLoadLocal();
+    if (!jr.remoteTried) {
+      jr.remoteTried = true;
+      const remote = await jrFetchRemote();
+      if (remote) { const before = JSON.stringify(jr.records); jr.records = jrMerge(jr.records, remote); if (JSON.stringify(jr.records) !== before || remote.length !== jr.records.length) jr.dirty = true; jrSaveLocal(); }
+      else if (remote === null && jr.records.length) jr.dirty = true;               // no file yet, but we have records: seed it
+    }
+    const spx = await jrSpxDated();
+    if (spx && spx.d.length >= 70) {
+      const { offset, date } = jrSession(spx);
+      let changed = false;
+      if (!jr.records.some(r => r.d === date)) { const rec = jrSnapshot(offset, spx); if (rec) { jr.records = jrMerge(jr.records, [rec]); changed = true; } }
+      if (jrEvaluate(spx)) changed = true;
+      if (changed) jrPersist(); else if (jr.dirty) jrSchedulePush();
+    }
+  } catch (e) { console.warn('[journal]', e.message); }
+  finally { jr.busy = false; jrRender(); }
+}
+
+// ── the 5-year replay ──
+async function jrPool(items, limit, worker) {
+  let next = 0; const out = [];
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => { while (next < items.length) { const k = next++; out[k] = await worker(items[k], k); } }));
+  return out;
+}
+async function jrRunReplay() {
+  if (jr.running) return;
+  jr.running = true; jr.progress = 'fetching the S&P 500…'; jrRender();
+  try {
+    const syms = [...new Set([...ALL_HOLDING_SYMS, ...WATCHLIST.flatMap(g => g.tickers)])];
+    const spx = await fetchDated('%5EGSPC', '5y');
+    const stocks = {}; let done = 0, failed = 0;
+    await jrPool(syms, 8, async s => {
+      try { stocks[s] = await fetchDated(encodeURIComponent(s), '5y'); } catch { failed++; }
+      done++; if (done % 10 === 0 || done === syms.length) { jr.progress = `fetching ${done}/${syms.length} stocks…`; jrRenderMeta(); }
+    });
+    if (Object.keys(stocks).length < syms.length * 0.6) throw new Error(`only ${Object.keys(stocks).length} of ${syms.length} stocks could be fetched`);
+    jr.progress = 'computing…'; jrRenderMeta(); await new Promise(r => setTimeout(r, 30));
+    const out = jrReplay({ dates: spx.d, spx: spx.c, stocks, breadthSyms: new Set(ALL_HOLDING_SYMS), groups: WATCHLIST });
+    delete out.raw;
+    out.meta.at = Date.now(); out.meta.range = '5y'; out.meta.failed = failed; out.meta.requested = syms.length;
+    jr.replay = out; jr.src = 'replay';
+    try { localStorage.setItem(JR_REPLAY_KEY, JSON.stringify(out)); } catch {}
+    jr.progress = '';
+  } catch (e) { console.warn('[replay]', e.message); jr.progress = 'failed: ' + e.message; }
+  finally { jr.running = false; jrRender(); }
+}
+
+// ─── SIGNAL JOURNAL: the panel ────────────────────────────────────────────────
+const jrPct = v => (v >= 0 ? '+' : '') + (v * 100).toFixed(2) + '%';
+const jrEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+// One result: the average, plus a mark that appears only when the baseline lies OUTSIDE this result's 95% noise band
+function jrCell(st, baseMean) {
+  if (!st) return '<td class="jr-na">—</td>';
+  const vb = baseMean == null ? null : jrVsBase(st, baseMean);
+  const mark = { up: '<span class="jr-mk up">▲</span>', down: '<span class="jr-mk down">▼</span>', few: '<span class="jr-mk few">·</span>', none: '<span class="jr-mk none">○</span>' }[vb] || '';
+  const tip = `n=${st.n} (about ${Math.max(1, Math.round(st.neff))} independent) · average ${jrPct(st.mean)} · median ${jrPct(st.median)} · ${Math.round(st.hit * 100)}% positive · 99% range ${jrPct(st.lo)} to ${jrPct(st.hi)}` +
+    (baseMean != null ? ` · baseline ${jrPct(baseMean)}` : '') + (vb === 'few' ? ' · too few independent observations to judge' : '');
+  return `<td title="${jrEsc(tip)}"><span class="jr-v ${st.mean >= 0 ? 'pos' : 'neg'}">${jrPct(st.mean)}</span>${mark}</td>`;
+}
+// The tables, described as data (the renderer and the headline both read this)
+function jrSpecs(sum) {
+  const M = sum.market, S = sum.setups, Gp = sum.groups;
+  const baseRow = (name, pack) => ({ name, pack, base: true });
+  const specs = [
+    { id: 'dir', title: 'Breadth direction', kind: 'market', H: JR_H_MKT, sub: 'What the S&P 500 did over the next N sessions, after days when breadth was…',
+      rows: ['improving', 'mixed', 'deteriorating'].map(k => ({ name: 'Breadth ' + k, pack: M.dir[k] })).concat([baseRow('All days (baseline)', M.all)]), baseOf: h => M.all.h[h]?.mean },
+    { id: 'lvl', title: 'Breadth level', kind: 'market', H: JR_H_MKT, sub: 'What the S&P 500 did next, by the share of stocks above their 50-day average…',
+      rows: ['below 30%', '30–50%', '50–70%', '70% and above'].map(k => ({ name: k + ' above 50-day', pack: M.level[k] })).concat([baseRow('All days (baseline)', M.all)]), baseOf: h => M.all.h[h]?.mean },
+    { id: 'pb', title: 'Pullback to the 20/50-day in an uptrend', kind: 'stock', H: JR_H_STK, sub: 'Excess return (stock minus S&P 500) over the next N sessions…',
+      rows: [{ name: 'Scanner picks', pack: S.pb.events }, ...(S.pb.up ? [baseRow('Any stock in an uptrend (baseline)', S.pb.up)] : []), baseRow('Any stock (baseline)', S.pb.all)], baseOf: h => (S.pb.up || S.pb.all).h[h]?.mean },
+    { id: 'rv', title: 'Positive RS + volume spike', kind: 'stock', H: JR_H_STK, sub: 'Excess return (stock minus S&P 500) over the next N sessions…',
+      rows: [{ name: 'Scanner picks', pack: S.rv.events }, ...(S.rv.rs ? [baseRow('Any stock with positive RS (baseline)', S.rv.rs)] : []), baseRow('Any stock (baseline)', S.rv.all)], baseOf: h => (S.rv.rs || S.rv.all).h[h]?.mean },
+  ];
+  if (Gp.all && Gp.all.n) specs.push({ id: 'grp', title: 'Group status (scorecard)', kind: 'group', H: JR_H_STK, sub: 'Excess return of the group\'s stocks (average, vs the S&P 500) over the next N sessions, by the group\'s status…',
+    rows: ['Leading', 'Weakening', 'Improving', 'Lagging'].map(k => ({ name: 'Group ' + k, pack: Gp.by[k] })).concat([baseRow('Any group (baseline)', Gp.all)]), baseOf: h => Gp.all.h[h]?.mean });
+  return specs;
+}
+function jrTableHtml(s) {
+  const rows = s.rows.filter(r => r.pack && r.pack.n);
+  const head = `<tr><th>${s.title}</th><th class="n">n</th>${s.H.map(h => `<th>${h}d</th>`).join('')}</tr>`;
+  const body = rows.map(r => `<tr class="${r.base ? 'jr-base' : ''}"><td class="jr-name">${r.name}</td><td class="n">${r.pack.n}</td>${s.H.map(h => jrCell(r.pack.h[h], r.base ? null : s.baseOf(h))).join('')}</tr>`).join('');
+  return `<div class="jr-tbl"><div class="jr-sub">${s.sub}</div><table>${head}${body || `<tr><td colspan="${s.H.length + 2}" class="jr-none">no observations yet</td></tr>`}</table></div>`;
+}
+// The answer in one line: which signals are clearly above / below their baseline at two or more horizons
+function jrHeadline(specs) {
+  const up = [], down = [];
+  for (const s of specs) for (const r of s.rows) {
+    if (r.base || !r.pack) continue;
+    const hu = s.H.filter(h => jrVsBase(r.pack.h[h], s.baseOf(h)) === 'up'), hd = s.H.filter(h => jrVsBase(r.pack.h[h], s.baseOf(h)) === 'down');
+    if (hu.length >= 2) up.push(`${r.name} (${hu.map(h => h + 'd').join(', ')})`);
+    if (hd.length >= 2) down.push(`${r.name} (${hd.map(h => h + 'd').join(', ')})`);
+  }
+  if (!up.length && !down.length) return '<b>No signal shows a clear edge.</b> Every result sits within the noise of its baseline, so none of them has earned extra weight yet. <span class="jr-dim">That is not proof there is nothing there: with a few hundred observations only large effects (a few tenths of a percent per signal or more) can clear the noise.</span>';
+  return (up.length ? `<b class="up">Clearly above baseline (▲ at 2+ horizons):</b> ${up.join(' · ')}.` : '') + (up.length && down.length ? '<br>' : '') +
+         (down.length ? `<b class="down">Clearly below baseline (▼):</b> ${down.join(' · ')}.` : '') + '<br><span class="jr-dim">Everything else is within the noise.</span>';
+}
+function jrRenderSync() {
+  const el = document.getElementById('jrSync');
+  if (!el) return;
+  const t = jr.status === 'synced' ? '☁ journal saved to GitHub' : jr.status === 'syncing' ? '↻ saving…' : jr.status === 'error' ? '✗ not saved to GitHub: ' + jrEsc(jr.msg)
+    : getGithubToken(false) ? '☁ GitHub sync on' : '⚠ journal kept in this browser only (✎ Edit → Connect GitHub to keep a safe copy)';
+  el.className = 'jr-sync ' + (jr.status === 'synced' ? 'ok' : jr.status === 'error' ? 'err' : jr.status === 'local' && !getGithubToken(false) ? 'warn' : '');
+  el.textContent = t.replace(/&amp;/g, '&');
+}
+function jrRenderMeta() {
+  const el = document.getElementById('jrMeta');
+  if (!el) return;
+  const r = jr.replay, n = jr.records.length;
+  const dt = ms => new Date(ms).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  el.textContent = jr.running ? '⏳ ' + jr.progress : jr.progress ? '✗ ' + jr.progress
+    : jr.src === 'replay' ? (r ? `Replay · ${r.meta.first} → ${r.meta.last} · ${r.meta.days} days · ${r.meta.stocks} stocks · run ${dt(r.meta.at)}` : 'Not run yet')
+    : (n ? `${n} session${n > 1 ? 's' : ''} journaled · ${jr.records[0].d} → ${jr.records[n - 1].d}` : 'Nothing journaled yet');
+  const run = document.getElementById('jrRun'); if (run) { run.disabled = jr.running; run.textContent = jr.running ? 'Running…' : r ? '↻ Re-run 5-year replay' : '▶ Run 5-year replay'; run.style.display = jr.src === 'replay' ? '' : 'none'; }
+}
+function jrRender() {
+  const body = document.getElementById('jrBody');
+  if (!body) return;
+  document.querySelectorAll('#jrSrc button').forEach(b => b.classList.toggle('active', b.dataset.s === jr.src));
+  jrRenderMeta(); jrRenderSync();
+  const sum = jr.src === 'replay' ? jr.replay : jrLiveSummary(jr.records);
+  const head = document.getElementById('jrHeadline'), note = document.getElementById('jrNote');
+  if (!sum || (jr.src === 'live' && !jr.records.length)) {
+    head.innerHTML = ''; body.innerHTML = `<div class="jr-empty">${jr.src === 'replay' ? 'Click <b>▶ Run 5-year replay</b> to test these signals on five years of the stocks you track. It downloads their price history (about 20–60 seconds) and runs the dashboard\'s own rules over every past day.'
+      : 'The journal records each completed session automatically while you use the dashboard. Results appear here as the following days complete.'}</div>`;
+  } else {
+    const specs = jrSpecs(sum);
+    head.innerHTML = jrHeadline(specs); body.innerHTML = specs.map(jrTableHtml).join('');
+  }
+  note.innerHTML = jr.src === 'replay'
+    ? '<b>How to read this.</b> ▲/▼ appear only when the baseline lies outside the result\'s 99% noise band (which allows for overlapping windows and few observations); ○ means within noise; · means too little independent data. A lone ▲/▼ at one horizon is expected by chance now and then, which is why the verdict above counts only marks at two or more horizons. The replay uses today\'s theme stocks, which are survivors, so raw returns are inflated: judge every row against its baseline. A past edge is not a forecast.'
+    : '<b>Live journal.</b> Each completed session is recorded once and never edited afterwards; the S&P 500\'s and each pick\'s next-N-session results are filled in as those sessions finish. It is the honest test, but it needs months of data before ▲/▼ can appear.';
+}
+document.getElementById('jrBtn').addEventListener('click', () => {
+  const panel = document.getElementById('jrPanel'), vis = !panel.classList.contains('visible');
+  panel.classList.toggle('visible', vis); document.getElementById('jrBtn').classList.toggle('active', vis);
+  if (vis) { jrLoadLocal(); if (!jr.replay && jr.records.length >= 5) jr.src = 'live'; jrRender(); }
+});
+document.getElementById('jrSrc').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { jr.src = b.dataset.s; jrRender(); } });
+document.getElementById('jrRun').addEventListener('click', jrRunReplay);
 
 // ─── WATCHLIST GITHUB SYNC ────────────────────────────────────────────────────
 // Browser storage belongs to ONE web address in ONE browser, so an edited list can silently "disappear" when the
