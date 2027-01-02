@@ -116,6 +116,32 @@
   .btn-analysis.active { border-color:#34d399; color:#34d399; background:rgba(52,211,153,0.07); }
   .btn-analysis.computing { opacity:0.6; pointer-events:none; }
 
+  /* Market regime */
+  .rg-panel { background:var(--bg2); border-bottom:1px solid var(--border); padding:10px 28px 11px; }
+  .rg-head { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:7px; }
+  .rg-label { font-size:10px; color:var(--accent); letter-spacing:1.5px; text-transform:uppercase; font-weight:600; }
+  .rg-sub { font-size:9px; color:var(--text3); }
+  .rg-body { display:flex; align-items:center; gap:26px; flex-wrap:wrap; }
+  .rg-main { display:flex; align-items:center; gap:12px; }
+  .rg-score { font-size:34px; font-weight:700; line-height:1; min-width:56px; text-align:center; padding:4px 8px; border-radius:6px; border:1px solid var(--border); background:var(--bg3); }
+  .rg-score.strong, .rg-name.strong { color:var(--green); } .rg-score.mixed, .rg-name.mixed { color:var(--gold); } .rg-score.weak, .rg-name.weak { color:var(--red); }
+  .rg-name { font-size:13px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; }
+  .rg-trend { font-size:10px; margin-top:3px; color:var(--text3); } .rg-trend.imp { color:var(--green); } .rg-trend.det { color:var(--red); }
+  .rg-pillars { display:flex; gap:16px; flex:1; min-width:300px; max-width:760px; }
+  .rg-p { flex:1; min-width:70px; cursor:help; }
+  .rg-pname { font-size:9px; color:var(--text3); letter-spacing:0.6px; text-transform:uppercase; margin-bottom:3px; }
+  .rg-pbar { height:5px; background:var(--bg3); border-radius:3px; overflow:hidden; border:1px solid var(--border); }
+  .rg-pbar span { display:block; height:100%; background:var(--text3); } .rg-pbar span.strong { background:var(--green); } .rg-pbar span.mixed { background:var(--gold); } .rg-pbar span.weak { background:var(--red); }
+  .rg-pval { font-size:11px; color:var(--text2); margin-top:3px; }
+  .rg-gate { font-size:10px; color:var(--text3); margin-left:auto; } .rg-gate.on { color:var(--red); }
+  .rg-empty { font-size:10.5px; color:var(--text3); }
+  .scan-regime { font-size:10px; color:var(--text2); margin:0 0 8px; } .scan-regime:empty { display:none; }
+  .scan-regime a { color:var(--accent); margin-left:6px; }
+  .rg-chip { display:inline-block; font-size:9.5px; font-weight:700; letter-spacing:0.5px; text-transform:uppercase; padding:1px 7px; border-radius:3px; border:1px solid currentColor; margin-right:6px; }
+  .rg-chip.strong { color:var(--green); } .rg-chip.mixed { color:var(--gold); } .rg-chip.weak { color:var(--red); }
+  .scan-card.gated .scan-row { opacity:0.38; transition:opacity 0.15s; } .scan-card.gated .scan-row:hover { opacity:0.85; }
+  .btn-badge.gated { opacity:0.45; }
+
   /* Breadth: day-over-day change */
   .breadth-delta { font-size:10.5px; font-weight:600; margin:2px 0 5px; letter-spacing:0.2px; }   /* the grey suffix wraps to its own line in narrow cards */
   .breadth-delta.imp { color:var(--green); } .breadth-delta.det { color:var(--red); } .breadth-delta.flat { color:var(--text3); } .breadth-delta.none { color:var(--text3); font-weight:400; }
@@ -729,6 +755,7 @@
     <span class="scan-label">🔎 Setup Scanner · Watchlist</span>
     <span class="scan-ts" id="scanTs"></span>
   </div>
+  <div class="scan-regime" id="scanRegime"></div>
   <div class="scan-grid">
     <div class="scan-card">
       <div class="scan-card-title"><span>🔄 Pullbacks to the 20/50-day average in an uptrend</span><span class="scan-count" id="scanPbCount">0</span></div>
@@ -874,6 +901,11 @@
 </div>
 
 <!-- Breadth Panel (hidden by default) -->
+<div class="rg-panel" id="rgPanel">
+  <div class="rg-head"><span class="rg-label">🧭 Market regime</span><span class="rg-sub" id="rgSub"></span></div>
+  <div class="rg-body" id="rgBody"><div class="rg-empty">Loading the market regime…</div></div>
+</div>
+
 <div class="breadth-panel" id="breadthPanel">
   <div class="breadth-header">
     <span class="breadth-label">▸ Market Breadth — Theme Holdings (~220 stocks)</span>
@@ -1925,6 +1957,7 @@ async function loadBreadth(force=false) {
   breadthState.lastComputed = Date.now();
   breadthState.prev = calcBreadth(1);   // the previous session, computed once every stock is in (not on each of the 244 updates)
   renderBreadth();
+  rgBreadthReady();                     // the regime's breadth pillar
   journalRecord();                      // journal the latest completed session (does nothing unless watchlist + breadth are both in)
   breadthComputing = false;
   document.getElementById('breadthTimestamp').textContent =
@@ -2773,8 +2806,30 @@ function jrVsBase(st, baseMean) {
   if (st.neff < 8) return 'few';
   return baseMean < st.lo ? 'up' : baseMean > st.hi ? 'down' : 'none';
 }
+// The difference between two results (a minus b) with its own noise band; independent samples, so the variances add
+function jrDiff(a, b) {
+  if (!a || !b) return null;
+  const neff = Math.min(a.neff, b.neff), se = Math.sqrt(a.sd * a.sd / a.neff + b.sd * b.sd / b.neff), mean = a.mean - b.mean, half = jrCrit(neff) * se;
+  return { n: a.n + b.n, neff, mean, median: null, hit: null, sd: se * Math.sqrt(neff), lo: mean - half, hi: mean + half };
+}
 const jrAvg = (arr) => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
 const jrPackH = (byH, H, divOf) => ({ n: Math.max(0, ...H.map(h => (byH[h] || []).length)), h: Object.fromEntries(H.map(h => [h, jrStats(byH[h] || [], divOf(h))])) });
+
+// The regime score itself, over the longest history available. Its breadth pillar only exists for today's theme stocks, so this version uses the four
+// market-data pillars (trend, participation, volatility, credit): what did the S&P 500 do next, by regime? More independent market episodes than 5 years hold.
+function jrRegimeLong({ dates, spx, series }) {
+  const N = dates.length, Sx = { spx, ...series }, cnt = { strong: 0, mixed: 0, weak: 0 }, byReg = {}, all = Object.fromEntries(JR_H_MKT.map(h => [h, []]));
+  let first = null;
+  for (let i = JR_WARM; i < N; i++) {
+    const r = regimeAt(Sx, i, null);
+    if (r.score == null || r.n < 4) continue;                                  // needs all four market pillars
+    if (first == null) first = dates[i];
+    cnt[r.label]++; byReg[r.label] ??= Object.fromEntries(JR_H_MKT.map(h => [h, []]));
+    for (const h of JR_H_MKT) if (i + h < N && spx[i] > 0) { const f = spx[i + h] / spx[i] - 1; byReg[r.label][h].push(f); all[h].push(f); }
+  }
+  return { meta: { first, last: dates[N - 1], days: cnt.strong + cnt.mixed + cnt.weak, counts: cnt },
+    regime: Object.fromEntries(Object.entries(byReg).map(([k, byH]) => [k, jrPackH(byH, JR_H_MKT, h => h)])), all: jrPackH(all, JR_H_MKT, h => h) };
+}
 
 // The breadth cells for a session, from the six counters (same rounding as the live panel)
 function jrCells(B, i) {
@@ -2786,7 +2841,7 @@ const JR_DIR_NAME = { imp: 'improving', flat: 'mixed', det: 'deteriorating' };
 
 // dates/spx: the S&P 500's daily bars (the calendar). stocks: { SYM: {d:[YYYY-MM-DD], c:[close], v:[volume]} }.
 // breadthSyms: which stocks make up breadth. groups: [{group, tickers}] (the watchlist groups).
-function jrReplay({ dates, spx, stocks, breadthSyms, groups = [], minTot = 30 }) {
+function jrReplay({ dates, spx, stocks, breadthSyms, groups = [], minTot = 30, regimeSeries = null }) {
   const N = dates.length, z = () => new Float64Array(N);
   const B = { tot: z(), up: z(), down: z(), hi: z(), lo: z(), n20: z(), n50: z(), n200: z() };
   const spxBack = (i, n) => i >= n && spx[i - n] > 0 ? (spx[i] / spx[i - n] - 1) * 100 : null;
@@ -2796,6 +2851,7 @@ function jrReplay({ dates, spx, stocks, breadthSyms, groups = [], minTot = 30 })
   const gOf = new Map(); groups.forEach((g, gi) => [...new Set(g.tickers)].forEach(s => { if (!gOf.has(s)) gOf.set(s, []); gOf.get(s).push(gi); }));
   const G = groups.map(() => ({ s1: z(), n1: z(), s3: z(), n3: z(), fx: Object.fromEntries(JR_H_STK.map(h => [h, { s: z(), n: z() }])) }));
   let nStocks = 0;
+  const bAbs = Object.fromEntries(['pb', 'rv'].map(k => [k, Object.fromEntries(JR_H_STK.map(h => [h, { s: z(), n: z() }]))]));   // per day: sum / count of ALL eligible stocks' absolute forward returns
 
   for (const [sym, bars] of Object.entries(stocks)) {
     const c = bars.c, v = bars.v || [], L = c.length;
@@ -2816,8 +2872,8 @@ function jrReplay({ dates, spx, stocks, breadthSyms, groups = [], minTot = 30 })
         let top = -Infinity, bot = Infinity; for (let k = Math.max(0, j - 251); k <= j; k++) { if (c[k] > top) top = c[k]; if (c[k] < bot) bot = c[k]; }
         if (p >= top * 0.99) B.hi[i]++; if (p <= bot * 1.01) B.lo[i]++;
       }
-      const fx = {};                                             // what the stock did next, relative to the S&P 500
-      for (const h of JR_H_STK) { const jj = i + h < N ? map[i + h] : -1; fx[h] = jj >= 0 && spx[i] > 0 && p > 0 ? (c[jj] / p - 1) - (spx[i + h] / spx[i] - 1) : null; }
+      const fx = {}, fa = {};                                    // what the stock did next: relative to the S&P 500 (fx) and in absolute terms (fa)
+      for (const h of JR_H_STK) { const jj = i + h < N ? map[i + h] : -1, good = jj >= 0 && spx[i] > 0 && p > 0; fx[h] = good ? (c[jj] / p - 1) - (spx[i + h] / spx[i] - 1) : null; fa[h] = good ? c[jj] / p - 1 : null; }
       const sb21 = spxBack(i, 21), sb63 = spxBack(i, 63);
       const r1 = j >= 21 && c[j - 21] > 0 && sb21 != null ? (p / c[j - 21] - 1) * 100 - sb21 : null;
       const r3 = j >= 63 && c[j - 63] > 0 && sb63 != null ? (p / c[j - 63] - 1) * 100 - sb63 : null;
@@ -2831,15 +2887,15 @@ function jrReplay({ dates, spx, stocks, breadthSyms, groups = [], minTot = 30 })
         const m = { last: p, sma20: m20, sma50: m50, sma200: m200, sma50Prev: ma(j - 10, 50), high20: h20 };
         const upTrend = p > m200 && m50 > m200 && m50 > m.sma50Prev;
         const hit = pullbackSetup({ ma: m });
-        for (const h of JR_H_STK) if (fx[h] != null) { base.pbAll[h].push(fx[h]); if (upTrend) base.pbUp[h].push(fx[h]); }
-        if (hit && (!lastEv.pb.has(sym) || i - lastEv.pb.get(sym) >= JR_COOL)) { ev.pb.push({ sym, i, fx }); lastEv.pb.set(sym, i); }
+        for (const h of JR_H_STK) { if (fx[h] != null) { base.pbAll[h].push(fx[h]); if (upTrend) base.pbUp[h].push(fx[h]); } if (fa[h] != null) { bAbs.pb[h].s[i] += fa[h]; bAbs.pb[h].n[i]++; } }
+        if (hit && (!lastEv.pb.has(sym) || i - lastEv.pb.get(sym) >= JR_COOL)) { ev.pb.push({ sym, i, fx, fa }); lastEv.pb.set(sym, i); }
       }
       let ratio = null;                                          // ── positive relative strength + a volume spike ──
       if (j >= 20 && v[j] > 0) { let s = 0, ok = true; for (let k = j - 20; k < j; k++) { if (!(v[k] > 0)) { ok = false; break; } s += v[k]; } if (ok) ratio = v[j] / (s / 20); }
       if (r1 != null && r3 != null && ratio != null) {
         const hit = rsVolSetup({ rs1m: r1, rs3m: r3, volSpikeRatio: ratio, d1: (p / c[j - 1] - 1) * 100 });
-        for (const h of JR_H_STK) if (fx[h] != null) { base.rvAll[h].push(fx[h]); if (r1 > 0 && r3 > 0) base.rvRs[h].push(fx[h]); }
-        if (hit && (!lastEv.rv.has(sym) || i - lastEv.rv.get(sym) >= JR_COOL)) { ev.rv.push({ sym, i, fx }); lastEv.rv.set(sym, i); }
+        for (const h of JR_H_STK) { if (fx[h] != null) { base.rvAll[h].push(fx[h]); if (r1 > 0 && r3 > 0) base.rvRs[h].push(fx[h]); } if (fa[h] != null) { bAbs.rv[h].s[i] += fa[h]; bAbs.rv[h].n[i]++; } }
+        if (hit && (!lastEv.rv.has(sym) || i - lastEv.rv.get(sym) >= JR_COOL)) { ev.rv.push({ sym, i, fx, fa }); lastEv.rv.set(sym, i); }
       }
     }
   }
@@ -2870,14 +2926,56 @@ function jrReplay({ dates, spx, stocks, breadthSyms, groups = [], minTot = 30 })
       for (const h of JR_H_STK) { const f = G[gi].fx[h]; if (f.n[i] > 0) { const val = f.s[i] / f.n[i]; gBy[st][h].push(val); gAll[h].push(val); } }
     }
   });
+  // ── the regime on each day, what it did to the S&P 500, and to the scanner's picks ──
+  const regimeOn = !!regimeSeries, regDay = new Array(N).fill(null);
+  if (regimeOn) {
+    const Sx = { spx, ...regimeSeries };
+    for (let i = JR_WARM; i < N; i++) {
+      const cl = B.tot[i] >= minTot ? jrCells(B, i) : null, r = regimeAt(Sx, i, cl ? { above50: cl.above50, above200: cl.above200 } : null);
+      if (r.score != null && r.n >= 4) regDay[i] = r;                    // the same "enough pillars" rule the live gate uses
+    }
+  }
+  const byReg = {}, regAll = Object.fromEntries(JR_H_MKT.map(h => [h, []])), regDays = { strong: 0, mixed: 0, weak: 0 };
+  if (regimeOn) for (let i = JR_WARM; i < N; i++) {
+    const r = regDay[i]; if (!r) continue;
+    regDays[r.label]++; byReg[r.label] ??= Object.fromEntries(JR_H_MKT.map(h => [h, []]));
+    for (const h of JR_H_MKT) { const f = spxFwd(i, h); if (f != null) { byReg[r.label][h].push(f); regAll[h].push(f); } }
+  }
+  // Absolute returns move with the whole market, so picks fired on the same day are NOT independent evidence. The unit here is the signal DAY:
+  // picks are averaged within each day, and the noise band allows for the overlapping windows between days. (Counting each pick as independent
+  // made the verdict cry "edge" on pure noise in 17% of random markets; per-day it is quiet.)
+  const gate = regimeOn ? {} : null;
+  if (regimeOn) for (const key of ['pb', 'rv']) {
+    gate[key] = {}; const LB = ['strong', 'mixed', 'weak'];
+    const dv = Object.fromEntries(LB.map(l => [l, Object.fromEntries(JR_H_STK.map(h => [h, new Map()]))])), evN = { strong: 0, mixed: 0, weak: 0 };
+    for (const e of ev[key]) {
+      const r = regDay[e.i]; if (!r) continue; evN[r.label]++;
+      for (const h of JR_H_STK) if (e.fa[h] != null) { const m = dv[r.label][h]; if (!m.has(e.i)) m.set(e.i, []); m.get(e.i).push(e.fa[h]); }
+    }
+    for (const lb of LB) {
+      const arrs = Object.fromEntries(JR_H_STK.map(h => [h, [...dv[lb][h].values()].map(a => a.reduce((x, y) => x + y, 0) / a.length)])), bh = {}; let cnt = 0;
+      for (const h of JR_H_STK) {                                      // the baseline: the average stock's return, averaged over the same kind of day
+        const days = []; for (let i = JR_WARM; i < N; i++) if (regDay[i] && regDay[i].label === lb && bAbs[key][h].n[i] > 0) days.push(bAbs[key][h].s[i] / bAbs[key][h].n[i]);
+        const m = days.length ? days.reduce((x, y) => x + y, 0) / days.length : null;
+        bh[h] = m == null ? null : { n: days.length, neff: days.length, mean: m, median: null, hit: null, sd: 0, lo: m, hi: m, unit: 'days' }; cnt = Math.max(cnt, days.length);
+      }
+      const pk = jrPackH(arrs, JR_H_STK, h => h);                      // windows of h sessions overlap: h consecutive days share one window
+      for (const h of JR_H_STK) if (pk.h[h]) pk.h[h].unit = 'signal days';
+      pk.n = evN[lb];                                                  // the table's n column counts picks; each result counts days
+      gate[key][lb] = { ev: pk, base: { n: cnt, h: bh } };
+    }
+    gate[key].diff = { n: gate[key].strong.ev.n + gate[key].weak.ev.n, h: Object.fromEntries(JR_H_STK.map(h => [h, jrDiff(gate[key].strong.ev.h[h], gate[key].weak.ev.h[h])])) };
+    for (const h of JR_H_STK) if (gate[key].diff.h[h]) gate[key].diff.h[h].unit = 'signal days';
+  }
   const pack = (byH, div) => jrPackH(byH, JR_H_STK, div);
   return {
     meta: { days: days.length, first: days.length ? dates[days[0].i] : null, last: dates[N - 1], stocks: nStocks, calendar: N },
-    market: { dir: mkt(byDir), level: mkt(byLvl), all: jrPackH(mAll, JR_H_MKT, divM) },
+    market: { dir: mkt(byDir), level: mkt(byLvl), all: jrPackH(mAll, JR_H_MKT, divM), regime: regimeOn ? mkt(byReg) : null, regimeAll: regimeOn ? jrPackH(regAll, JR_H_MKT, divM) : null },
+    gate, regimeDays: regimeOn ? regDays : null,
     setups: { pb: { events: pack(evH(ev.pb), divS), up: pack(base.pbUp, () => 1), all: pack(base.pbAll, () => 1) },
               rv: { events: pack(evH(ev.rv), divS), rs: pack(base.rvRs, () => 1), all: pack(base.rvAll, () => 1) } },
     groups: { by: Object.fromEntries(Object.entries(gBy).map(([k, byH]) => [k, pack(byH, divM)])), all: pack(gAll, divM) },
-    raw: { days, ev, B, gdays },
+    raw: { days, ev, B, gdays, regDay },
   };
 }
 
@@ -2920,7 +3018,7 @@ function jrAsOf(sym, offset, spxC, dataMap) {
   return { closes: cl, ma: computeMAs(cl), rs1m: r1 != null && s1 != null ? r1 - s1 : null, rs3m: r3 != null && s3 != null ? r3 - s3 : null,
     d1: (cl[cl.length - 1] / cl[cl.length - 2] - 1) * 100, volSpikeRatio: offset === 0 ? d.volRatio0 ?? null : offset === 1 ? d.volRatio1 ?? null : null };
 }
-function jrSnapshot(offset, spx, dataMap = wlData, groups = WATCHLIST) {
+function jrSnapshot(offset, spx, dataMap = wlData, groups = WATCHLIST, rgS = rg.S) {
   const cur = calcBreadth(offset), prev = calcBreadth(offset + 1);
   if (!cur) return null;
   const n = spx.d.length, iS = n - 1 - offset;
@@ -2933,7 +3031,9 @@ function jrSnapshot(offset, spx, dataMap = wlData, groups = WATCHLIST) {
     if (hit) pb.push({ s: sym, ma: hit.ma, dist: jrR2(hit.dist), depth: jrR2(hit.depth), px });
     if (vh) rv.push({ s: sym, x: jrR2(a.volSpikeRatio), dir: vh.dir, px });
   }
-  return { d: spx.d[iS], spx: spx.c[iS], at: Date.now(),
+  let rgRec = null;                                                                  // the market regime as of that session
+  if (rgS && rgS.spx && rgS.spx.length === n) { const r = regimeAt(rgS, iS, { above50: cur.above50, above200: cur.above200 }); if (r.score != null) rgRec = { s: r.score, l: r.label, n: r.n }; }
+  return { d: spx.d[iS], spx: spx.c[iS], at: Date.now(), ...(rgRec ? { rg: rgRec } : {}),
     br: { a20: cur.above20, a50: cur.above50, a200: cur.above200, up: cur.up, dn: cur.down, hi: cur.highs, lo: cur.lows, tot: cur.tot, dir }, pb, rv };
 }
 
@@ -2981,14 +3081,15 @@ function jrEvaluate(spx, dataMap = wlData, groups = WATCHLIST) {
 
 // The live journal in the same shape as the replay's tables, so one renderer serves both
 function jrLiveSummary(records) {
-  const byDir = {}, byLvl = {}, all = Object.fromEntries(JR_H_MKT.map(h => [h, []]));
+  const byDir = {}, byLvl = {}, byReg = {}, regAll = Object.fromEntries(JR_H_MKT.map(h => [h, []])), all = Object.fromEntries(JR_H_MKT.map(h => [h, []]));
   const ev = { pb: Object.fromEntries(JR_H_STK.map(h => [h, []])), rv: Object.fromEntries(JR_H_STK.map(h => [h, []])) };
   const bl = { pb: Object.fromEntries(JR_H_STK.map(h => [h, []])), rv: Object.fromEntries(JR_H_STK.map(h => [h, []])) };
   for (const r of records) {
     const dir = r.br.dir, lvl = jrLevel(r.br.a50);
     if (dir) byDir[dir] ??= Object.fromEntries(JR_H_MKT.map(h => [h, []]));
     byLvl[lvl] ??= Object.fromEntries(JR_H_MKT.map(h => [h, []]));
-    for (const h of JR_H_MKT) { const f = r.fw?.[h]; if (f == null) continue; if (dir) byDir[dir][h].push(f); byLvl[lvl][h].push(f); all[h].push(f); }
+    const rl = r.rg && r.rg.n >= 4 ? r.rg.l : null; if (rl) byReg[rl] ??= Object.fromEntries(JR_H_MKT.map(h => [h, []]));
+    for (const h of JR_H_MKT) { const f = r.fw?.[h]; if (f == null) continue; if (dir) byDir[dir][h].push(f); byLvl[lvl][h].push(f); all[h].push(f); if (rl) { byReg[rl][h].push(f); regAll[h].push(f); } }
     for (const key of ['pb', 'rv']) {
       for (const p of r[key] || []) for (const h of JR_H_STK) if (p.o?.[h] != null) ev[key][h].push(p.o[h]);
       if ((r[key] || []).length) for (const h of JR_H_STK) if (r.bl?.[h] != null) bl[key][h].push(r.bl[h]);
@@ -2996,7 +3097,7 @@ function jrLiveSummary(records) {
   }
   const divM = h => h, divS = h => Math.max(1, h / JR_COOL), mkt = store => Object.fromEntries(Object.entries(store).map(([k, byH]) => [k, jrPackH(byH, JR_H_MKT, divM)]));
   return { meta: { days: records.length, first: records[0]?.d ?? null, last: records[records.length - 1]?.d ?? null, live: true },
-    market: { dir: mkt(byDir), level: mkt(byLvl), all: jrPackH(all, JR_H_MKT, divM) },
+    market: { dir: mkt(byDir), level: mkt(byLvl), all: jrPackH(all, JR_H_MKT, divM), regime: mkt(byReg), regimeAll: jrPackH(regAll, JR_H_MKT, divM) },
     setups: { pb: { events: jrPackH(ev.pb, JR_H_STK, divS), all: jrPackH(bl.pb, JR_H_STK, () => 1) }, rv: { events: jrPackH(ev.rv, JR_H_STK, divS), all: jrPackH(bl.rv, JR_H_STK, () => 1) } },
     groups: { by: {}, all: { n: 0, h: {} } } };
 }
@@ -3059,6 +3160,7 @@ async function journalRecord() {
       else if (remote === null && jr.records.length) jr.dirty = true;               // no file yet, but we have records: seed it
     }
     const spx = await jrSpxDated();
+    try { await rgLoadData(); } catch {}                                            // the regime series (cached; failure just means no regime in the record)
     if (spx && spx.d.length >= 70) {
       const { offset, date } = jrSession(spx);
       let changed = false;
@@ -3082,6 +3184,8 @@ async function jrRunReplay() {
   try {
     const syms = [...new Set([...ALL_HOLDING_SYMS, ...WATCHLIST.flatMap(g => g.tickers)])];
     const spx = await fetchDated('%5EGSPC', '5y');
+    const regimeSeries = {};
+    await Promise.all(Object.entries(RG_SYMS).map(async ([k, sym]) => { try { regimeSeries[k] = rgAlign(spx.d, await fetchDated(sym, '5y')); } catch { regimeSeries[k] = null; } }));
     const stocks = {}; let done = 0, failed = 0;
     await jrPool(syms, 8, async s => {
       try { stocks[s] = await fetchDated(encodeURIComponent(s), '5y'); } catch { failed++; }
@@ -3089,8 +3193,15 @@ async function jrRunReplay() {
     });
     if (Object.keys(stocks).length < syms.length * 0.6) throw new Error(`only ${Object.keys(stocks).length} of ${syms.length} stocks could be fetched`);
     jr.progress = 'computing…'; jrRenderMeta(); await new Promise(r => setTimeout(r, 30));
-    const out = jrReplay({ dates: spx.d, spx: spx.c, stocks, breadthSyms: new Set(ALL_HOLDING_SYMS), groups: WATCHLIST });
+    const out = jrReplay({ dates: spx.d, spx: spx.c, stocks, breadthSyms: new Set(ALL_HOLDING_SYMS), groups: WATCHLIST, regimeSeries });
     delete out.raw;
+    try {                                                                           // the regime over the longest history (a failure here never spoils the rest)
+      jr.progress = 'fetching long history…'; jrRenderMeta();
+      const cut = b => { const k = b.d.findIndex(d => d >= '2006-01-01'); return k <= 0 ? b : { d: b.d.slice(k), c: b.c.slice(k), v: b.v.slice(k) }; };
+      const ls = cut(await fetchDated('%5EGSPC', 'max')), series = {};
+      await Promise.all(Object.entries(RG_SYMS).map(async ([k, sym]) => { try { series[k] = rgAlign(ls.d, await fetchDated(sym, 'max')); } catch { series[k] = null; } }));
+      out.long = jrRegimeLong({ dates: ls.d, spx: ls.c, series });
+    } catch (e) { console.warn('[replay long]', e.message); out.long = null; }
     out.meta.at = Date.now(); out.meta.range = '5y'; out.meta.failed = failed; out.meta.requested = syms.length;
     jr.replay = out; jr.src = 'replay';
     try { localStorage.setItem(JR_REPLAY_KEY, JSON.stringify(out)); } catch {}
@@ -3107,8 +3218,8 @@ function jrCell(st, baseMean) {
   if (!st) return '<td class="jr-na">—</td>';
   const vb = baseMean == null ? null : jrVsBase(st, baseMean);
   const mark = { up: '<span class="jr-mk up">▲</span>', down: '<span class="jr-mk down">▼</span>', few: '<span class="jr-mk few">·</span>', none: '<span class="jr-mk none">○</span>' }[vb] || '';
-  const tip = `n=${st.n} (about ${Math.max(1, Math.round(st.neff))} independent) · average ${jrPct(st.mean)} · median ${jrPct(st.median)} · ${Math.round(st.hit * 100)}% positive · 99% range ${jrPct(st.lo)} to ${jrPct(st.hi)}` +
-    (baseMean != null ? ` · baseline ${jrPct(baseMean)}` : '') + (vb === 'few' ? ' · too few independent observations to judge' : '');
+  const tip = `n=${st.n}${st.unit ? ' ' + st.unit : ''} (about ${Math.max(1, Math.round(st.neff))} independent) · average ${jrPct(st.mean)}` + (st.median != null ? ` · median ${jrPct(st.median)}` : '') + (st.hit != null ? ` · ${Math.round(st.hit * 100)}% positive` : '') +
+    (st.hi > st.lo ? ` · 99% range ${jrPct(st.lo)} to ${jrPct(st.hi)}` : '') + (baseMean != null ? ` · baseline ${jrPct(baseMean)}` : '') + (vb === 'few' ? ' · too few independent observations to judge' : '');
   return `<td title="${jrEsc(tip)}"><span class="jr-v ${st.mean >= 0 ? 'pos' : 'neg'}">${jrPct(st.mean)}</span>${mark}</td>`;
 }
 // The tables, described as data (the renderer and the headline both read this)
@@ -3125,6 +3236,20 @@ function jrSpecs(sum) {
     { id: 'rv', title: 'Positive RS + volume spike', kind: 'stock', H: JR_H_STK, sub: 'Excess return (stock minus S&P 500) over the next N sessions…',
       rows: [{ name: 'Scanner picks', pack: S.rv.events }, ...(S.rv.rs ? [baseRow('Any stock with positive RS (baseline)', S.rv.rs)] : []), baseRow('Any stock (baseline)', S.rv.all)], baseOf: h => (S.rv.rs || S.rv.all).h[h]?.mean },
   ];
+  const regSpecs = [];
+  if (M.regime && M.regimeAll && M.regimeAll.n) regSpecs.push({ id: 'reg', title: 'Market regime score', kind: 'market', H: JR_H_MKT, sub: 'What the S&P 500 did over the next N sessions, by the regime score on the day (60+ risk-on · 40–59 mixed · under 40 risk-off)…',
+    rows: ['strong', 'mixed', 'weak'].map(k => ({ name: `${RG_NAME[k]} (${{ strong: '60+', mixed: '40–59', weak: 'under 40' }[k]})`, pack: M.regime[k] })).concat([baseRow('All days with a regime (baseline)', M.regimeAll)]), baseOf: h => M.regimeAll.h[h]?.mean });
+  if (sum.long && sum.long.all && sum.long.all.n) regSpecs.push({ id: 'long', title: 'Regime score over the long run', kind: 'market', H: JR_H_MKT,
+    sub: `The same score without its breadth pillar (that one exists only for today's theme stocks), ${sum.long.meta.first} → ${sum.long.meta.last} (${sum.long.meta.days.toLocaleString()} days): what the S&P 500 did over the next N sessions. This is the best-powered test on the page…`,
+    rows: ['strong', 'mixed', 'weak'].map(k => ({ name: `${RG_NAME[k]} (${{ strong: '60+', mixed: '40–59', weak: 'under 40' }[k]})`, pack: sum.long.regime[k] })).concat([baseRow('All days (baseline)', sum.long.all)]), baseOf: h => sum.long.all.h[h]?.mean });
+  specs.splice(2, 0, ...regSpecs);
+  if (sum.gate) for (const [key, label] of [['pb', 'pullback'], ['rv', 'RS + volume']]) {
+    const g = sum.gate[key], lc = k => RG_NAME[k].toLowerCase();
+    specs.push({ id: 'gate-' + key, title: `Regime gate: ${label} picks`, kind: 'gate', H: JR_H_STK, baseOf: () => null,
+      sub: 'Absolute forward return of the scanner\'s picks (not versus the S&P) by the regime on the signal day, against all stocks in the same regime. The last row asks whether the gate works: do picks do better in a strong regime than in a weak one?',
+      rows: [...['strong', 'mixed', 'weak'].map(k => ({ name: `Picks · ${lc(k)}`, pack: g[k].ev, baseOf: h => g[k].base.h[h]?.mean })),
+        ...['strong', 'mixed', 'weak'].map(k => baseRow(`All stocks · ${lc(k)} (baseline)`, g[k].base)), { name: 'Gate effect: strong minus weak', pack: g.diff, baseOf: () => 0 }] });
+  }
   if (Gp.all && Gp.all.n) specs.push({ id: 'grp', title: 'Group status (scorecard)', kind: 'group', H: JR_H_STK, sub: 'Excess return of the group\'s stocks (average, vs the S&P 500) over the next N sessions, by the group\'s status…',
     rows: ['Leading', 'Weakening', 'Improving', 'Lagging'].map(k => ({ name: 'Group ' + k, pack: Gp.by[k] })).concat([baseRow('Any group (baseline)', Gp.all)]), baseOf: h => Gp.all.h[h]?.mean });
   return specs;
@@ -3132,7 +3257,7 @@ function jrSpecs(sum) {
 function jrTableHtml(s) {
   const rows = s.rows.filter(r => r.pack && r.pack.n);
   const head = `<tr><th>${s.title}</th><th class="n">n</th>${s.H.map(h => `<th>${h}d</th>`).join('')}</tr>`;
-  const body = rows.map(r => `<tr class="${r.base ? 'jr-base' : ''}"><td class="jr-name">${r.name}</td><td class="n">${r.pack.n}</td>${s.H.map(h => jrCell(r.pack.h[h], r.base ? null : s.baseOf(h))).join('')}</tr>`).join('');
+  const body = rows.map(r => `<tr class="${r.base ? 'jr-base' : ''}"><td class="jr-name">${r.name}</td><td class="n">${r.pack.n}</td>${s.H.map(h => jrCell(r.pack.h[h], r.base ? null : (r.baseOf || s.baseOf)(h))).join('')}</tr>`).join('');
   return `<div class="jr-tbl"><div class="jr-sub">${s.sub}</div><table>${head}${body || `<tr><td colspan="${s.H.length + 2}" class="jr-none">no observations yet</td></tr>`}</table></div>`;
 }
 // The answer in one line: which signals are clearly above / below their baseline at two or more horizons
@@ -3140,7 +3265,7 @@ function jrHeadline(specs) {
   const up = [], down = [];
   for (const s of specs) for (const r of s.rows) {
     if (r.base || !r.pack) continue;
-    const hu = s.H.filter(h => jrVsBase(r.pack.h[h], s.baseOf(h)) === 'up'), hd = s.H.filter(h => jrVsBase(r.pack.h[h], s.baseOf(h)) === 'down');
+    const bo = r.baseOf || s.baseOf, hu = s.H.filter(h => jrVsBase(r.pack.h[h], bo(h)) === 'up'), hd = s.H.filter(h => jrVsBase(r.pack.h[h], bo(h)) === 'down');
     if (hu.length >= 2) up.push(`${r.name} (${hu.map(h => h + 'd').join(', ')})`);
     if (hd.length >= 2) down.push(`${r.name} (${hd.map(h => h + 'd').join(', ')})`);
   }
@@ -3162,7 +3287,7 @@ function jrRenderMeta() {
   const r = jr.replay, n = jr.records.length;
   const dt = ms => new Date(ms).toLocaleDateString([], { month: 'short', day: 'numeric' });
   el.textContent = jr.running ? '⏳ ' + jr.progress : jr.progress ? '✗ ' + jr.progress
-    : jr.src === 'replay' ? (r ? `Replay · ${r.meta.first} → ${r.meta.last} · ${r.meta.days} days · ${r.meta.stocks} stocks · run ${dt(r.meta.at)}` : 'Not run yet')
+    : jr.src === 'replay' ? (r ? `Replay · ${r.meta.first} → ${r.meta.last} · ${r.meta.days} days · ${r.meta.stocks} stocks · run ${dt(r.meta.at)}` + (r.regimeDays ? (t => ` · regime: ${Math.round(r.regimeDays.strong / t * 100)}% risk-on, ${Math.round(r.regimeDays.mixed / t * 100)}% mixed, ${Math.round(r.regimeDays.weak / t * 100)}% risk-off`)(Math.max(1, r.regimeDays.strong + r.regimeDays.mixed + r.regimeDays.weak)) : '') : 'Not run yet')
     : (n ? `${n} session${n > 1 ? 's' : ''} journaled · ${jr.records[0].d} → ${jr.records[n - 1].d}` : 'Nothing journaled yet');
   const run = document.getElementById('jrRun'); if (run) { run.disabled = jr.running; run.textContent = jr.running ? 'Running…' : r ? '↻ Re-run 5-year replay' : '▶ Run 5-year replay'; run.style.display = jr.src === 'replay' ? '' : 'none'; }
 }
@@ -3181,9 +3306,15 @@ function jrRender() {
     head.innerHTML = jrHeadline(specs); body.innerHTML = specs.map(jrTableHtml).join('');
   }
   note.innerHTML = jr.src === 'replay'
-    ? '<b>How to read this.</b> ▲/▼ appear only when the baseline lies outside the result\'s 99% noise band (which allows for overlapping windows and few observations); ○ means within noise; · means too little independent data. A lone ▲/▼ at one horizon is expected by chance now and then, which is why the verdict above counts only marks at two or more horizons. The replay uses today\'s theme stocks, which are survivors, so raw returns are inflated: judge every row against its baseline. A past edge is not a forecast.'
+    ? '<b>Regime gate tables.</b> The picks\' raw (absolute) returns are shown because the gate is about avoiding losses in bad tape; ▲/▼ compare each row with all stocks in the same regime. "Strong minus weak" is the direct test: a ▲ there means picks genuinely did better in strong regimes than in weak ones, so dimming weak-regime setups was justified. <b>These are the weakest tests on the page:</b> picks fired on the same day share the market\'s move, so each signal DAY counts once, and five years hold only a handful of independent market episodes. Even a large gap often stays within the noise; read "no clear edge" here as "unproven", not "disproven". The long-run regime table (S&P 500 by regime, ~18 years) is the better evidence. <b>How to read this.</b> ▲/▼ appear only when the baseline lies outside the result\'s 99% noise band (which allows for overlapping windows and few observations); ○ means within noise; · means too little independent data. A lone ▲/▼ at one horizon is expected by chance now and then, which is why the verdict above counts only marks at two or more horizons. The replay uses today\'s theme stocks, which are survivors, so raw returns are inflated: judge every row against its baseline. A past edge is not a forecast.'
     : '<b>Live journal.</b> Each completed session is recorded once and never edited afterwards; the S&P 500\'s and each pick\'s next-N-session results are filled in as those sessions finish. It is the honest test, but it needs months of data before ▲/▼ can appear.';
 }
+document.getElementById('scanRegime').addEventListener('click', e => {
+  if (!e.target.closest('#scanGateToggle')) return;
+  e.preventDefault(); rg.gateOn = !rg.gateOn;
+  try { localStorage.setItem('rg_gate', rg.gateOn ? 'on' : 'off'); } catch {}
+  renderRegime(); renderScanner();
+});
 document.getElementById('jrBtn').addEventListener('click', () => {
   const panel = document.getElementById('jrPanel'), vis = !panel.classList.contains('visible');
   panel.classList.toggle('visible', vis); document.getElementById('jrBtn').classList.toggle('active', vis);
@@ -3527,6 +3658,98 @@ wmEl('wmReset').addEventListener('click', wmReset);
 // Built entirely from data the watchlist already loads (1Y closes + 3M volume): no extra requests.
 //   1) Pullbacks to the 20/50-day average inside an uptrend
 //   2) Positive relative strength (vs SPX) together with a volume spike
+// ─── MARKET REGIME ────────────────────────────────────────────────────────────
+// One 0–100 reading of the market's backdrop from five equally weighted pillars (no fitted weights, nothing optimised):
+//   Trend          S&P 500 above its 20/50/200-day averages, and the 50-day above the 200-day            (4 yes/no votes)
+//   Breadth        the share of the theme stocks above their 50- and 200-day averages                     (a level, 0–100)
+//   Participation  equal-weight S&P (RSP) and small caps (IWM) above their 50-day; RSP keeping up over a month (3 votes)
+//   Volatility     VIX under 20; VIX under its 20-day average; VIX under VIX3M (normal term structure)    (3 votes)
+//   Credit         high-yield bonds (HYG) above their 50-day, and not lagging Treasuries (IEF) over a month (2 votes)
+// A voting pillar scores the share of its votes that are "yes". The score is the average of the pillars that have data (at least 3).
+// The journal's replay measures whether this score, and gating the scanner by it, has actually mattered.
+const RG_SYMS = { rsp: 'RSP', iwm: 'IWM', vix: '%5EVIX', vix3m: '%5EVIX3M', hyg: 'HYG', ief: 'IEF' };   // fetched alongside the S&P 500
+const RG_PILLARS = [['trend', 'Trend'], ['breadth', 'Breadth'], ['participation', 'Participation'], ['volatility', 'Volatility'], ['credit', 'Credit']];
+const RG_NAME = { strong: 'Risk-on', mixed: 'Mixed', weak: 'Risk-off' };
+const rgLabel = s => s == null ? null : s >= 60 ? 'strong' : s >= 40 ? 'mixed' : 'weak';
+const rg = { S: null, at: 0, loading: false, br: null, now: null, prev5: null, err: '', gateOn: (() => { try { return localStorage.getItem('rg_gate') !== 'off'; } catch { return true; } })() };
+
+// Average of the n values ending at index t (null if any is missing); return over n sessions
+function rgMa(a, t, n) { if (!a || t + 1 < n) return null; let s = 0; for (let k = t - n + 1; k <= t; k++) { if (a[k] == null) return null; s += a[k]; } return s / n; }
+function rgRet(a, t, n) { return a && t >= n && a[t] != null && a[t - n] > 0 ? a[t] / a[t - n] - 1 : null; }
+// Put a series on the S&P 500's calendar: a missing day carries the previous value forward; before the first bar it stays null
+function rgAlign(dates, bars) {
+  if (!bars) return null;
+  const m = new Map(bars.d.map((d, j) => [d, j])); let last = null;
+  return dates.map(d => { const j = m.get(d); if (j != null) last = bars.c[j]; return last; });
+}
+// S: aligned daily series { spx, rsp, iwm, vix, vix3m, hyg, ief } (null where unavailable); t: the session's index; br: { above50, above200 } or null
+function regimeAt(S, t, br) {
+  const votes = list => { const v = list.filter(x => x[1] != null); return { score: v.length ? v.filter(x => x[1]).length / v.length * 100 : null, items: list }; };
+  const gt = (a, b) => a != null && b != null ? a > b : null;
+  const spx = S.spx, c = spx ? spx[t] : null, m50 = rgMa(spx, t, 50), m200 = rgMa(spx, t, 200);
+  const trend = votes([['S&P 500 above its 20-day average', gt(c, rgMa(spx, t, 20))], ['S&P 500 above its 50-day average', gt(c, m50)],
+    ['S&P 500 above its 200-day average', gt(c, m200)], ['50-day average above the 200-day', gt(m50, m200)]]);
+  const lv = br ? [br.above50, br.above200].filter(v => v != null) : [];
+  const breadth = { score: lv.length ? lv.reduce((a, b) => a + b, 0) / lv.length : null,
+    items: br ? [['% of theme stocks above their 50-day average', br.above50 ?? null], ['% above their 200-day average', br.above200 ?? null]] : [] };
+  const rspR = rgRet(S.rsp, t, 21), spxR = rgRet(spx, t, 21);
+  const participation = votes([['Equal-weight S&P (RSP) above its 50-day average', gt(S.rsp?.[t], rgMa(S.rsp, t, 50))], ['Small caps (IWM) above their 50-day average', gt(S.iwm?.[t], rgMa(S.iwm, t, 50))],
+    ['RSP keeping up with the S&P 500 over a month', rspR != null && spxR != null ? rspR >= spxR : null]]);
+  const vx = S.vix?.[t], vx20 = rgMa(S.vix, t, 20), v3 = S.vix3m?.[t];
+  const volatility = votes([['VIX below 20', vx != null ? vx < 20 : null], ['VIX below its 20-day average', vx != null && vx20 != null ? vx < vx20 : null], ['VIX below VIX3M (normal term structure)', vx != null && v3 != null ? vx < v3 : null]]);
+  const hyR = rgRet(S.hyg, t, 21), ieR = rgRet(S.ief, t, 21);
+  const credit = votes([['High-yield bonds (HYG) above their 50-day average', gt(S.hyg?.[t], rgMa(S.hyg, t, 50))], ['HYG keeping up with Treasuries (IEF) over a month', hyR != null && ieR != null ? hyR >= ieR : null]]);
+  const pillars = { trend, breadth, participation, volatility, credit }, have = Object.values(pillars).filter(p => p.score != null);
+  const score = have.length >= 3 ? Math.round(have.reduce((a, p) => a + p.score, 0) / have.length) : null;
+  return { score, label: rgLabel(score), n: have.length, pillars };
+}
+
+// ── live: fetch the series, score today and 5 sessions ago ──
+const rgBreadthAt = off => { const b = typeof calcBreadth === 'function' ? calcBreadth(off) : null; return b ? { above50: b.above50, above200: b.above200 } : null; };
+async function rgLoadData(force) {
+  if (!force && rg.S && Date.now() - rg.at < 10 * 60 * 1000) return rg.S;
+  if (force) jr.spx = null;
+  const spx = await jrSpxDated();                                                  // the calendar: S&P 500 daily bars with dates
+  const S = { spx: spx.c };
+  await Promise.all(Object.entries(RG_SYMS).map(async ([k, sym]) => { try { S[k] = rgAlign(spx.d, await fetchDated(sym, '1y')); } catch { S[k] = null; } }));
+  rg.S = S; rg.at = Date.now();
+  return S;
+}
+function rgCompute() {
+  if (!rg.S) return;
+  const N = rg.S.spx.length;
+  rg.now = regimeAt(rg.S, N - 1, rg.br ? rg.br[0] : null);
+  rg.prev5 = regimeAt(rg.S, N - 6, rg.br ? rg.br[5] : null);
+}
+function refreshRegime() { rgCompute(); renderRegime(); renderScanner(); }
+async function loadRegime(force) {
+  if (rg.loading) return;
+  rg.loading = true;
+  try { await rgLoadData(force); rg.err = ''; } catch (e) { rg.err = e.message; }
+  finally { rg.loading = false; refreshRegime(); }
+}
+// Called when a breadth load finishes (breadth is the one pillar that comes from the theme holdings)
+function rgBreadthReady() { rg.br = { 0: rgBreadthAt(0), 5: rgBreadthAt(5) }; refreshRegime(); }
+// null = not enough pillars to judge, so nothing is gated
+function rgGate() { const n = rg.now; return n && n.score != null && n.n >= 4 ? n.label : null; }
+
+const rgTip = (name, p) => `${name}${p.score != null ? ' ' + Math.round(p.score) : ''}\n` + p.items.map(([k, v]) => (v === null ? '–  ' : typeof v === 'number' ? '•  ' : v ? '✓  ' : '✗  ') + k + (typeof v === 'number' ? ': ' + v.toFixed(0) + '%' : '')).join('\n');
+function renderRegime() {
+  const el = document.getElementById('rgBody'), sub = document.getElementById('rgSub');
+  if (!el) return;
+  const n = rg.now;
+  if (!n || n.score == null) { el.innerHTML = `<div class="rg-empty">${rg.err ? 'Regime unavailable: ' + jrEsc(rg.err) : 'Loading the market regime…'}</div>`; if (sub) sub.textContent = ''; return; }
+  const d5 = rg.prev5 && rg.prev5.score != null ? n.score - rg.prev5.score : null, tr = d5 == null ? '' : Math.abs(d5) < 5 ? 'flat' : d5 > 0 ? 'imp' : 'det';
+  const col = s => s >= 60 ? 'strong' : s >= 40 ? 'mixed' : 'weak', gate = rgGate();
+  const gateTxt = gate === null ? 'Scanner gate: waiting for more data' : gate !== 'weak' ? 'Scanner: setups shown normally' : rg.gateOn ? 'Scanner: long setups are dimmed while the regime is weak' : 'Scanner: dimming is switched off';
+  el.innerHTML = `<div class="rg-main"><div class="rg-score ${n.label}">${n.score}</div>
+      <div class="rg-state"><div class="rg-name ${n.label}">${RG_NAME[n.label]}</div>
+      <div class="rg-trend ${tr}">${d5 == null ? '' : (d5 > 0 ? '▲ +' : d5 < 0 ? '▼ ' : '■ ') + d5 + ' vs 5 sessions ago'}</div></div></div>
+    <div class="rg-pillars">${RG_PILLARS.map(([k, name]) => { const p = n.pillars[k]; return `<div class="rg-p" title="${jrEsc(rgTip(name, p))}"><div class="rg-pname">${name}</div><div class="rg-pbar"><span class="${p.score == null ? '' : col(p.score)}" style="width:${p.score == null ? 0 : Math.round(p.score)}%"></span></div><div class="rg-pval">${p.score == null ? '—' : Math.round(p.score)}</div></div>`; }).join('')}</div>
+    <div class="rg-gate ${gate === 'weak' && rg.gateOn ? 'on' : ''}">${gateTxt}</div>`;
+  if (sub) sub.textContent = n.n < 5 ? `based on ${n.n} of 5 pillars` + (n.pillars.breadth.score == null ? ' (breadth still loading)' : '') : 'equal-weighted: trend · breadth · participation · volatility · credit';
+}
+
 const SCAN = {
   pbMin: 3, pbMax: 15,      // pullback depth: % below the 20-session closing high
   bandLo: -2, bandHi: 3,    // % distance from a moving average that counts as "at" it
@@ -3607,14 +3830,27 @@ function scanSymCell(r) {
   return `<div class="scan-symcell"><span class="scan-sym">${r.sym}</span>${earn}<span class="scan-grp" style="color:${r.g?.color ?? 'var(--text3)'}">${escHtml(r.g?.group ?? '')}</span></div>`;
 }
 
+// Regime gate: when the market regime is weak, long setups are dimmed (still listed, never hidden). The banner says why and lets you switch it off.
+function scanRegimeBanner(gate, gated) {
+  const el = document.getElementById('scanRegime'), n = rg.now;
+  if (!el) return;
+  if (!gate || !n) { el.innerHTML = ''; return; }
+  const chip = `<span class="rg-chip ${n.label}">Regime ${n.score} · ${RG_NAME[n.label].toLowerCase()}</span>`;
+  el.innerHTML = gate === 'weak' ? `${chip} ${gated ? 'Long setups are dimmed: the tape is working against them.' : 'Dimming is switched off.'} <a href="#" id="scanGateToggle">${gated ? 'Show normally' : 'Dim when weak'}</a>`
+    : gate === 'mixed' ? `${chip} Mixed backdrop: be selective.` : `${chip} Setups shown normally.`;
+}
 function renderScanner() {
   const r = runScanner();
+  const gate = rgGate(), gated = gate === 'weak' && rg.gateOn;
   const badge = document.getElementById('scanBadge');
   if (badge) {
     const n = r.pullbacks.length + r.rsvol.length;
     badge.textContent = n;
     badge.style.display = r.loaded ? 'inline-block' : 'none';
+    badge.classList.toggle('gated', gated); badge.title = gated ? 'Dimmed: the market regime is weak' : '';
   }
+  document.querySelectorAll('#scanPanel .scan-card').forEach(c => c.classList.toggle('gated', gated));
+  scanRegimeBanner(gate, gated);
   if (!scanVisible) return;
 
   const sg = v => (v >= 0 ? '+' : '') + v.toFixed(1) + '%';
@@ -5182,6 +5418,7 @@ document.getElementById('refreshBtn').addEventListener('click', () => {
   loadAll();
   loadWatchlist();
   loadBreadth(true);
+  loadRegime(true);
   if (newsVisible) loadNews(true);
 });
 
@@ -5194,6 +5431,7 @@ loadSentiment();
 loadAll();
 // Fetch the watchlist's data once we know which list to use (a newer GitHub copy may replace this browser's; waits at most ~2 s)
 renderBreadth();           // the breadth panel is always on screen: show its placeholders straight away
+setTimeout(() => loadRegime(), 1200);   // the regime needs only 7 small requests; breadth joins it when its own load finishes
 document.getElementById('breadthTimestamp').textContent = 'loading after the watchlist…';
 syncWatchlistAtStartup().then(async () => {
   renderWatchlist(); renderScorecard();
@@ -5203,7 +5441,7 @@ syncWatchlistAtStartup().then(async () => {
 setupSentimentClicks();
 setTimeout(() => loadEarningsCalendar(), 4000);  // background load so watchlist row markers appear
 setTimeout(() => syncIndicatorArchive(), 3000);
-setInterval(() => { if (!document.hidden) loadBreadth(true); }, 60 * 60 * 1000);   // the panel is always on, so it really does refresh hourly (while this tab is visible)   // top up / save the RSP, IWM, QQQE history in the background
+setInterval(() => { if (!document.hidden) { loadBreadth(true); loadRegime(true); } }, 60 * 60 * 1000);   // the panel is always on, so it really does refresh hourly (while this tab is visible)   // top up / save the RSP, IWM, QQQE history in the background
 
 </script>
 </body>
